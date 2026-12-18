@@ -1,0 +1,78 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/art/orbel-logotype-reverse.svg">
+    <img src=".github/art/orbel-logotype.svg" alt="Orbel" width="260">
+  </picture>
+</p>
+
+# Orbel Station
+
+[![CI](https://github.com/orbelhq/station/actions/workflows/ci.yml/badge.svg)](https://github.com/orbelhq/station/actions/workflows/ci.yml)
+[![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+
+**Ship APIs at the speed of thought.**
+
+## About
+
+Orbel Station is the desktop app that runs [Orbel](https://github.com/orbelhq/php-framework) projects on
+your computer in one click. Install the app, create or open a project, press Start: your API answers in the
+browser. There is nothing else to install: no PHP, no Composer, no Docker.
+
+> Orbel Station is a prototype. It runs on macOS and Linux; Windows comes with version 0.2.
+
+## How It Works
+
+- The first start downloads the PHP runtime: a static [FrankenPHP](https://frankenphp.dev) binary, which is
+  both the web server and the PHP command line, and Composer.
+- Each project runs in FrankenPHP worker mode on its own port, from `http://localhost:8000` up, and
+  restarts its workers when a PHP file changes.
+- Everything lives in `~/.orbel/station`: the runtime in `runtimes/`, the list of projects in
+  `projects.json`. Nothing is written in your projects except their `vendor/` folder.
+
+## Using the App
+
+| Action | What happens |
+| --- | --- |
+| **New project** | Type a name, pick a folder: the app creates the project from `orbel/php`. |
+| **Open a folder** | Adds an existing project: its `composer.json` must require `orbel/framework`. |
+| **Start** | Installs the dependencies if `vendor/` is missing, then starts the server. |
+| **Stop** | Stops the server. Closing the app stops every server too. |
+| **Remove** | Forgets the project. Its folder stays on disk. |
+
+The logs of a running project show in the main panel.
+
+## Development
+
+You need Rust (stable), Node.js 22 and, on Linux, the WebKitGTK libraries listed in
+[the CI workflow](.github/workflows/ci.yml).
+
+```bash
+npm --prefix app ci                 # interface dependencies
+npm --prefix app run tauri dev      # run the app with live reload
+cargo xtask check                   # the only verification command
+npm --prefix app run tauri build    # installers in target/release/bundle
+```
+
+| Folder | Content |
+| --- | --- |
+| `crates/station-core` | The engine: runtime download, projects, servers, logs. No user interface. |
+| `app/src-tauri` | The desktop app: Tauri commands over `station-core`. |
+| `app/src` | The interface, in Svelte and TypeScript. |
+| `xtask` | `cargo xtask check`. |
+
+## Contributing
+
+Thank you for considering contributing! Read [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Code of Conduct
+
+Please read and respect the [Code of Conduct](https://github.com/orbelhq/.github/blob/main/CODE_OF_CONDUCT.md).
+
+## Security Vulnerabilities
+
+Please do not open a public issue for a security problem: follow the
+[security policy](https://github.com/orbelhq/php-framework/security/policy).
+
+## License
+
+Open source software licensed under the [MIT license](LICENSE).

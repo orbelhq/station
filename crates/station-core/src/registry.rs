@@ -1,0 +1,97 @@
+use std::path::{Path, PathBuf};
+
+use crate::project::ensure_orbel_project;
+use crate::{Error, Project, Result};
+
+/// The first port given to a project; each new project takes the next free one.
+const FIRST_PORT: u16 = 8000;
+
+/// The list of projects, saved in `projects.json` after every change.
+#[derive(Debug)]
+pub struct Registry {
+    file: PathBuf,
+    projects: Vec<Project>,
+}
+
+impl Registry {
+    /// Reads the projects file, or starts an empty list when it does not exist yet.
+    pub fn load(file: impl Into<PathBuf>) -> Result<Self> {
+        let file = file.into();
+        let projects = match std::fs::read_to_string(&file) {
+            Ok(json) => serde_json::from_str(&json)?,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Vec::new(),
+            Err(error) => return Err(error.into()),
+        };
+
+        Ok(Self { file, projects })
+    }
+
+    #[must_use]
+    pub fn projects(&self) -> &[Project] {
+        &self.projects
+    }
+
+    pub fn find(&self, name: &str) -> Result<&Project> {
+        self.projects
+            .iter()
+            .find(|project| project.name == name)
+            .ok_or_else(|| Error::UnknownProject(name.to_owned()))
+    }
+
+    /// Adds the Orbel project in `path` with a free port; adding a known folder again returns it unchanged.
+    pub fn add(&mut self, path: &Path) -> Result<Project> {
+        let path = path.canonicalize()?;
+        ensure_orbel_project(&path)?;
+
+        if let Some(known) = self.projects.iter().find(|project| project.path == path) {
+            return Ok(known.clone());
+        }
+
+        let project = Project {
+            name: self.free_name(&path),
+            port: self.free_port(),
+            path,
+        };
+        self.projects.push(project.clone());
+        self.save()?;
+
+        Ok(project)
+    }
+
+    /// Forgets a project; its folder stays on disk.
+    pub fn remove(&mut self, name: &str) -> Result<()> {
+        self.find(name)?;
+        self.projects.retain(|project| project.name != name);
+
+        self.save()
+    }
+
+    fn save(&self) -> Result<()> {
+        if let Some(folder) = self.file.parent() {
+            std::fs::create_dir_all(folder)?;
+        }
+
+        std::fs::write(&self.file, serde_json::to_string_pretty(&self.projects)?)?;
+
+        Ok(())
+    }
+
+    fn free_name(&self, path: &Path) -> String {
+        let base = path
+            .file_name()
+            .map_or_else(|| "project".to_owned(), |name| name.to_string_lossy().into_owned());
+        // One more candidate than there are projects: at least one of them is free.
+        let taken = |name: &str| self.projects.iter().any(|project| project.name == name);
+
+        (1..=self.projects.len() + 1)
+            .map(|n| if n == 1 { base.clone() } else { format!("{base}-{n}") })
+            .find(|name| !taken(name))
+            .unwrap_or(base)
+    }
+
+    fn free_port(&self) -> u16 {
+        let highest = self.projects.iter().map(|project| project.port).max();
+
+        highest.map_or(FIRST_PORT, |port| port.saturating_add(1))
+    }
+}

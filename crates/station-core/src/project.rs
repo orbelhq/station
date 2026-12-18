@@ -1,0 +1,38 @@
+use std::path::{Path, PathBuf};
+
+use serde::{Deserialize, Serialize};
+
+use crate::{Error, Result};
+
+/// An Orbel project known to the app: its folder and the local port it answers on.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Project {
+    pub name: String,
+    pub path: PathBuf,
+    pub port: u16,
+}
+
+impl Project {
+    #[must_use]
+    pub fn url(&self) -> String {
+        format!("http://localhost:{}", self.port)
+    }
+
+    #[must_use]
+    pub fn has_dependencies(&self) -> bool {
+        self.path.join("vendor").join("autoload.php").is_file()
+    }
+}
+
+/// Fails unless the folder holds a `composer.json` that requires `orbel/framework`.
+pub(crate) fn ensure_orbel_project(path: &Path) -> Result<()> {
+    let not_orbel = || Error::NotAnOrbelProject(path.to_path_buf());
+    let manifest = std::fs::read_to_string(path.join("composer.json")).map_err(|_| not_orbel())?;
+    let manifest: serde_json::Value = serde_json::from_str(&manifest).map_err(|_| not_orbel())?;
+
+    if manifest["require"]["orbel/framework"].is_string() {
+        return Ok(());
+    }
+
+    Err(not_orbel())
+}

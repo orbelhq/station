@@ -1,0 +1,151 @@
+use std::ffi::OsString;
+use std::fs::File;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+use ureq::tls::{RootCerts, TlsConfig};
+
+use crate::{Error, Result};
+
+const FRANKENPHP_RELEASES: &str = "https://github.com/php/frankenphp/releases/latest/download";
+const COMPOSER_URL: &str = "https://github.com/composer/composer/releases/latest/download/composer.phar";
+
+/// A `php` command for Composer scripts and project tools: FrankenPHP's own PHP CLI.
+const PHP_SHIM: &str = "#!/bin/sh\nexec \"$(dirname \"$0\")/frankenphp\" php-cli \"$@\"\n";
+
+/// The PHP runtime: a static FrankenPHP binary, which is both the server and the PHP CLI, plus Composer.
+#[derive(Debug, Clone)]
+pub struct Runtime {
+    dir: PathBuf,
+}
+
+impl Runtime {
+    #[must_use]
+    pub fn new(dir: impl Into<PathBuf>) -> Self {
+        Self { dir: dir.into() }
+    }
+
+    #[must_use]
+    pub fn frankenphp(&self) -> PathBuf {
+        self.dir.join("frankenphp")
+    }
+
+    #[must_use]
+    pub fn is_installed(&self) -> bool {
+        [self.frankenphp(), self.php(), self.composer()]
+            .iter()
+            .all(|file| file.is_file())
+    }
+
+    /// Downloads FrankenPHP and Composer when they are missing.
+    pub fn install(&self) -> Result<()> {
+        if self.is_installed() {
+            return Ok(());
+        }
+
+        let asset = asset_name(std::env::consts::OS, std::env::consts::ARCH).ok_or(Error::UnsupportedPlatform)?;
+        std::fs::create_dir_all(&self.dir)?;
+        download(&format!("{FRANKENPHP_RELEASES}/{asset}"), &self.frankenphp())?;
+        make_executable(&self.frankenphp())?;
+        std::fs::write(self.php(), PHP_SHIM)?;
+        make_executable(&self.php())?;
+
+        download(COMPOSER_URL, &self.composer())
+    }
+
+    /// Runs `composer <args>` in `folder` with the runtime's own PHP and waits for it.
+    pub fn composer_run(&self, folder: &Path, args: &[&str]) -> Result<()> {
+        let output = Command::new(self.frankenphp())
+            .arg("php-cli")
+            .arg(self.composer())
+            .args(args)
+            .arg("--no-interaction")
+            .env("PHP_BINARY", self.php())
+            .env("PATH", self.path_with_php())
+            .current_dir(folder)
+            .output()?;
+
+        if output.status.success() {
+            return Ok(());
+        }
+
+        Err(Error::Composer {
+            command: args.join(" "),
+            output: String::from_utf8_lossy(&output.stderr).trim().to_owned(),
+        })
+    }
+
+    fn composer(&self) -> PathBuf {
+        self.dir.join("composer.phar")
+    }
+
+    fn php(&self) -> PathBuf {
+        self.dir.join("php")
+    }
+
+    /// The system `PATH` with the runtime folder first, so that `php` names the runtime's PHP.
+    fn path_with_php(&self) -> OsString {
+        let system = std::env::var_os("PATH").unwrap_or_default();
+        let folders = std::iter::once(self.dir.clone()).chain(std::env::split_paths(&system));
+
+        std::env::join_paths(folders).unwrap_or(system)
+    }
+}
+
+/// The name of the FrankenPHP release asset for a system, as `std::env::consts` spells it.
+#[must_use]
+pub fn asset_name(os: &str, arch: &str) -> Option<&'static str> {
+    match (os, arch) {
+        ("linux", "x86_64") => Some("frankenphp-linux-x86_64"),
+        ("linux", "aarch64") => Some("frankenphp-linux-aarch64"),
+        ("macos", "x86_64") => Some("frankenphp-mac-x86_64"),
+        ("macos", "aarch64") => Some("frankenphp-mac-arm64"),
+        _ => None,
+    }
+}
+
+/// Streams `url` into a temporary file next to `target`, then moves it in place.
+///
+/// Certificates are checked against the system's store, so a company proxy that the system trusts works too.
+fn download(url: &str, target: &Path) -> Result<()> {
+    let failed = |reason: String| Error::Download {
+        url: url.to_owned(),
+        reason,
+    };
+    let tls = TlsConfig::builder().root_certs(RootCerts::PlatformVerifier).build();
+    let agent: ureq::Agent = ureq::Agent::config_builder().tls_config(tls).build().into();
+    let mut response = agent.get(url).call().map_err(|error| failed(error.to_string()))?;
+    let partial = target.with_extension("part");
+    let mut file = File::create(&partial)?;
+
+    std::io::copy(&mut response.body_mut().as_reader(), &mut file).map_err(|error| failed(error.to_string()))?;
+    std::fs::rename(&partial, target)?;
+
+    Ok(())
+}
+
+#[cfg(unix)]
+fn make_executable(path: &Path) -> Result<()> {
+    use std::os::unix::fs::PermissionsExt;
+
+    std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755))?;
+
+    Ok(())
+}
+
+#[cfg(not(unix))]
+fn make_executable(_path: &Path) -> Result<()> {
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn it_names_the_release_asset_of_each_supported_system() {
+        assert_eq!(asset_name("macos", "aarch64"), Some("frankenphp-mac-arm64"));
+        assert_eq!(asset_name("linux", "x86_64"), Some("frankenphp-linux-x86_64"));
+        assert_eq!(asset_name("windows", "x86_64"), None);
+    }
+}
