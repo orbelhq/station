@@ -1,6 +1,7 @@
 name: Runtimes
 
-# Builds the static FrankenPHP binaries that Orbel Station downloads, one per PHP version and system,
+# Builds the FrankenPHP runtimes that Orbel Station downloads, one per PHP version and system (static binaries
+# on Linux and macOS, a zip with the official PHP build on Windows),
 # and attaches them to the release named by `tag`. Run it by hand when FrankenPHP or PHP ships a fix.
 on:
   workflow_dispatch:
@@ -94,3 +95,110 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release upload "$TAG" "$ASSET" --repo "$GITHUB_REPOSITORY" --clobber
+
+  windows:
+    name: PHP ${{ matrix.php }} (windows-x86_64)
+    needs: release
+    runs-on: windows-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.2', '8.3', '8.4', '8.5']
+    env:
+      # On Windows, FrankenPHP links the official thread-safe PHP build: the runtime is a zip of
+      # frankenphp.exe, php.exe, their DLLs and a php.ini that loads the extensions an Orbel API needs.
+      ASSET: frankenphp-php${{ matrix.php }}-windows-x86_64
+      PHP_VERSION: ${{ matrix.php }}
+      PHP_DOWNLOAD_BASE: https://downloads.php.net/~windows/releases/
+      CC: clang
+      CXX: clang++
+      GOTOOLCHAIN: local
+      GOFLAGS: -ldflags=-extldflags=-fuse-ld=lld -tags=nobadger,nomysql,nopgx,deprecated_topic,deprecated_claim
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Get FrankenPHP
+        run: |
+          git config --global core.autocrlf false
+          git clone --depth 1 --branch "v$env:FRANKENPHP_VERSION" https://github.com/php/frankenphp.git
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.27'
+          check-latest: true
+          cache: false
+
+      - name: Install the C libraries
+        working-directory: frankenphp
+        run: |
+          $baseline = (Get-Content vcpkg.json | ConvertFrom-Json).'builtin-baseline'
+          git -C $env:VCPKG_INSTALLATION_ROOT fetch --quiet origin $baseline
+          git -C $env:VCPKG_INSTALLATION_ROOT checkout --quiet $baseline
+          & "$env:VCPKG_INSTALLATION_ROOT\bootstrap-vcpkg.bat" -disableMetrics
+          vcpkg install
+
+      - name: Get the file watcher
+        run: |
+          $tag = gh release list --repo e-dant/watcher --limit 1 --exclude-drafts --exclude-pre-releases --json tagName --jq '.[0].tagName'
+          gh release download $tag --repo e-dant/watcher --pattern "*x86_64-pc-windows-msvc.tar" -O watcher.tar
+          tar -xf watcher.tar
+          Rename-Item x86_64-pc-windows-msvc watcher
+
+      - name: Get the latest PHP ${{ matrix.php }}
+        run: |
+          $minor = [regex]::Escape($env:PHP_VERSION)
+          $links = (Invoke-WebRequest -Uri $env:PHP_DOWNLOAD_BASE).Links.Href |
+            Where-Object { $_ -match "php-$minor\.\d+(-\d+)?-Win32-vs\d+-x64\.zip$" }
+          if (-not $links) { throw "No PHP $env:PHP_VERSION build at $env:PHP_DOWNLOAD_BASE" }
+          $latest = $links | Sort-Object { if ($_ -match '(\d+\.\d+\.\d+)(?:-(\d+))?-Win32') { [version]"$($matches[1]).$([int]$matches[2])" } } | Select-Object -Last 1
+          $null = $latest -match '((\d+\.\d+\.\d+)(?:-\d+)?)-Win32-(vs\d+)'
+          $build = $matches[1]; $vs = $matches[3]
+          Invoke-WebRequest -Uri "$env:PHP_DOWNLOAD_BASE/php-$build-Win32-$vs-x64.zip" -OutFile php.zip
+          Invoke-WebRequest -Uri "$env:PHP_DOWNLOAD_BASE/php-devel-pack-$build-Win32-$vs-x64.zip" -OutFile php-devel.zip
+          Expand-Archive php.zip -DestinationPath $env:ASSET
+          Expand-Archive php-devel.zip -DestinationPath php-devel
+
+          # Newer packs ship LTCG objects of the CLI in php8embed.lib, which lld-link cannot read; the embed
+          # SAPI only needs php_embed.obj.
+          $llvmAr = "C:\Program Files\LLVM\bin\llvm-ar.exe"
+          if (-not (Test-Path $llvmAr)) { $llvmAr = "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Tools\Llvm\bin\llvm-ar.exe" }
+          $embed = "$env:ASSET\php8embed.lib"
+          $members = & $llvmAr t $embed | Where-Object { $_ -match '\\sapi\\cli\\.*\.obj$' }
+          if ($members) { & $llvmAr d $embed @members }
+
+      - name: Build FrankenPHP
+        working-directory: frankenphp\caddy\frankenphp
+        run: |
+          $vcpkg = "$env:GITHUB_WORKSPACE\frankenphp\vcpkg_installed\x64-windows"
+          $watcher = "$env:GITHUB_WORKSPACE\watcher"
+          $php = "$env:GITHUB_WORKSPACE\$env:ASSET"
+          $devel = (Get-ChildItem "$env:GITHUB_WORKSPACE\php-devel" -Directory | Select-Object -First 1).FullName
+          $env:PATH = "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Tools\Llvm\bin;$vcpkg\bin;$watcher;$php;$env:PATH"
+          $env:PKG_CONFIG_PATH = "$vcpkg\lib\pkgconfig"
+          $env:CGO_CFLAGS = "-DFRANKENPHP_VERSION=$env:FRANKENPHP_VERSION -I$vcpkg\include -I$watcher -I$devel\include -I$devel\include\main -I$devel\include\TSRM -I$devel\include\Zend -I$devel\include\ext"
+          $env:CGO_LDFLAGS = "-L$vcpkg\lib -lbrotlienc -L$watcher -llibwatcher-c -L$php -L$devel\lib -lphp8ts -lphp8embed"
+          go build -ldflags="-extldflags=-fuse-ld=lld -X 'github.com/caddyserver/caddy/v2.CustomBinaryName=frankenphp'"
+          Copy-Item frankenphp.exe "$php"
+          Copy-Item "$watcher\libwatcher-c.dll", "$vcpkg\bin\brotlienc.dll", "$vcpkg\bin\brotlidec.dll", "$vcpkg\bin\brotlicommon.dll", "$vcpkg\bin\pthreadVC3.dll" "$php"
+
+      # Orbel Station sets PHPRC to the runtime folder, wherever it is installed: php.ini finds `ext` from it.
+      - name: Write php.ini
+        run: |
+          $extensions = 'bz2', 'curl', 'fileinfo', 'intl', 'mbstring', 'openssl', 'pdo_mysql', 'pdo_pgsql', 'pdo_sqlite', 'sodium', 'sqlite3', 'zip'
+          $ini = @('extension_dir = "${PHPRC}\ext"') + ($extensions | ForEach-Object { "extension = $_" }) + @('zend_extension = opcache')
+          $ini | Set-Content "$env:ASSET\php.ini" -Encoding ascii
+
+      - name: Check the runtime runs the requested PHP version
+        run: |
+          $env:PHPRC = "$env:GITHUB_WORKSPACE\$env:ASSET"
+          $version = & "$env:ASSET\php.exe" -r 'echo PHP_MAJOR_VERSION . "." . PHP_MINOR_VERSION;'
+          if ($version -ne $env:PHP_VERSION) { throw "Built PHP $version instead of $env:PHP_VERSION" }
+          & "$env:ASSET\php.exe" -r 'foreach (["openssl", "mbstring", "intl", "pdo_sqlite"] as $e) { extension_loaded($e) or exit(1); }'
+          if ($LASTEXITCODE -ne 0) { throw "An extension does not load" }
+          & "$env:ASSET\frankenphp.exe" version
+          if ($LASTEXITCODE -ne 0) { throw "frankenphp.exe does not start" }
+
+      - name: Attach to the release
+        run: |
+          Compress-Archive -Path "$env:ASSET\*" -DestinationPath "$env:ASSET.zip"
+          gh release upload $env:TAG "$env:ASSET.zip" --repo $env:GITHUB_REPOSITORY --clobber

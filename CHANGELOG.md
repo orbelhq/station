@@ -10,6 +10,8 @@ All notable changes to Orbel Station are documented here. The format follows
 
 - Local domains: **Use .test domains** serves each project on `https://<name>.test` through one FrankenPHP proxy
   on port 443, with a local certificate authority trusted by the system, after a single administrator prompt.
+- `Runtimes` workflow: Windows x86_64 runtimes for PHP 8.2 to 8.5, `frankenphp.exe` built against the official
+  PHP build and zipped with it.
 - Docker engine: a project with a Capsule `compose.yaml` can run with `docker compose` instead of the app's runtime,
   on the same port and PHP version; Stop stops its containers.
 - The logs of a server that stopped by itself stay visible, so the reason shows.
