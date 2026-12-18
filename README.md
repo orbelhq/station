@@ -5,12 +5,12 @@
   </picture>
 </p>
 
-# Orbel Station
+<p align="center"><strong>Ship APIs at the speed of thought.</strong></p>
 
-[![CI](https://github.com/orbelhq/station/actions/workflows/ci.yml/badge.svg)](https://github.com/orbelhq/station/actions/workflows/ci.yml)
-[![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
-
-**Ship APIs at the speed of thought.**
+<p align="center">
+  <a href="https://github.com/orbelhq/station/actions/workflows/ci.yml"><img src="https://github.com/orbelhq/station/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="License"></a>
+</p>
 
 ## About
 
