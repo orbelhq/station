@@ -6,6 +6,8 @@ All notable changes to Orbel Station are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-18
+
 ### Added
 
 - Languages: projects record their language and version (`language`, `version` in `projects.json`; older files
@@ -32,3 +34,6 @@ All notable changes to Orbel Station are documented here. The format follows
   start and stop it on its own local port, follow its logs.
 - The first start downloads the static FrankenPHP runtime and Composer into `~/.orbel/station/runtimes`:
   nothing else to install.
+
+[Unreleased]: https://github.com/orbelhq/station/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/orbelhq/station/releases/tag/v0.1.0
