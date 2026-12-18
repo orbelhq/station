@@ -10,6 +10,9 @@ All notable changes to Orbel Station are documented here. The format follows
 
 - Local domains: **Use .test domains** serves each project on `https://<name>.test` through one FrankenPHP proxy
   on port 443, with a local certificate authority trusted by the system, after a single administrator prompt.
+- Windows (x86_64): the app runs and updates itself on Windows, with an installer built on release; the
+  runtime is a zip unpacked on first use, background programs open no console window, and the `.test` domains
+  work there too (Windows root store, hosts file, elevated PowerShell).
 - Docker engine: a project with a Capsule `compose.yaml` can run with `docker compose` instead of the app's runtime,
   on the same port and PHP version; Stop stops its containers.
 - The logs of a server that stopped by itself stay visible, so the reason shows.

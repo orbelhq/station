@@ -6,6 +6,7 @@ mod domains;
 mod error;
 mod home;
 mod logs;
+mod process;
 mod project;
 mod registry;
 mod runtime;

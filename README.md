@@ -18,20 +18,22 @@ Orbel Station is the desktop app that runs [Orbel](https://github.com/orbelhq/ph
 your computer in one click. Install the app, create or open a project, press Start: your API answers in the
 browser. There is nothing else to install: no PHP, no Composer, no Docker.
 
-> Orbel Station is a prototype. It runs on macOS and Linux; Windows comes with version 0.2.
+> Orbel Station is in early development. It runs on macOS, Linux and Windows (x86_64).
 
 ## How It Works
 
-- Each project runs on PHP 8.2, 8.3, 8.4 or 8.5. The first start on a version downloads its runtime: a static
-  [FrankenPHP](https://frankenphp.dev) binary, which is both the web server and the PHP command line. Composer
+- Each project runs on PHP 8.2, 8.3, 8.4 or 8.5. The first start on a version downloads its runtime:
+  [FrankenPHP](https://frankenphp.dev), which is both the web server and the PHP command line (a static
+  binary on macOS and Linux, `frankenphp.exe` with the official PHP build on Windows). Composer
   is downloaded once for all versions.
 - Each project runs in FrankenPHP worker mode on its own port, from `http://localhost:8000` up, and
   restarts its workers when a PHP file changes.
 - With **Use .test domains**, each project also answers on `https://<name>.test`: one FrankenPHP proxy on
   port 443 forwards each domain to its project's port, with certificates from a local authority that the
   system trusts. See [Local Domains](#local-domains).
-- Everything lives in `~/.orbel/station`: one runtime per PHP version in `runtimes/`, the list of projects in
-  `projects.json`, the proxy and its authority in `domains/`. Nothing is written in your projects except their `vendor/` folder.
+- Everything lives in `~/.orbel/station` (`%USERPROFILE%\.orbel\station` on Windows): one runtime per PHP
+  version in `runtimes/`, the list of projects in `projects.json`, the proxy and its authority in `domains/`.
+  Nothing is written in your projects except their `vendor/` folder.
 
 ## PHP Runtimes
 
@@ -41,15 +43,16 @@ version (8.2 to 8.5) and system, with the extensions an Orbel API needs, and att
 
 ## Local Domains
 
-**Use .test domains** asks once for the administrator password, for three things only:
+**Use .test domains** asks once for the administrator password (or for confirmation on Windows), for three
+things only:
 
 - trusting the local certificate authority (`domains/authority.crt`, created on your machine; its key never
-  leaves it), in the macOS keychain or the Linux certificate store;
-- adding the projects' domains to `/etc/hosts`, between `# Orbel Station: begin` and `# Orbel Station: end`;
-  nothing else in the file changes;
+  leaves it), in the macOS keychain, the Linux certificate store or the Windows root store;
+- adding the projects' domains to the hosts file (`/etc/hosts`, or `drivers\etc\hosts` on Windows), between
+  `# Orbel Station: begin` and `# Orbel Station: end`; nothing else in the file changes;
 - on Linux, letting the proxy listen on port 443 (`setcap cap_net_bind_service`).
 
-A project added later asks again, to write its domain to `/etc/hosts`. On Linux, Chrome trusts the authority
+A project added later asks again, to write its domain to the hosts file. On Linux, Chrome trusts the authority
 when `certutil` is installed (`libnss3-tools`); Firefox may ask to accept it once.
 
 ## Using the App
