@@ -13,6 +13,7 @@
   let newName = $state("");
   let versions = $state<string[]>([]);
   let newPhp = $state("8.4");
+  let update = $state("");
 
   const current = $derived(list.find((project) => project.name === selected) ?? list[0]);
 
@@ -55,6 +56,7 @@
 
   onMount(() => {
     api.phpVersions().then((list) => (versions = list));
+    api.onUpdateReady((version) => (update = version));
     refresh();
     const timer = setInterval(refresh, 1000);
 
@@ -91,6 +93,13 @@
   </aside>
 
   <main>
+    {#if update}
+      <p class="update">
+        Orbel Station {update} is installed.
+        <button class="primary" onclick={api.restart}>Restart now</button>
+      </p>
+    {/if}
+
     {#if error}
       <p class="error">{error}</p>
     {/if}
@@ -258,6 +267,16 @@
 
   .empty p {
     color: var(--quiet);
+  }
+
+  .update {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin: 0;
+    padding: 10px 14px;
+    border: 1px solid var(--ion);
+    border-radius: 8px;
   }
 
   .error {

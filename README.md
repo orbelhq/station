@@ -63,6 +63,18 @@ npm --prefix app run tauri build    # installers in target/release/bundle
 | `app/src` | The interface, in Svelte and TypeScript. |
 | `xtask` | `cargo xtask check`. |
 
+## Releasing
+
+1. Move the `Unreleased` entries of [CHANGELOG.md](CHANGELOG.md) under the new version, and set that version in
+   `Cargo.toml` and `app/src-tauri/tauri.conf.json`.
+2. Push the tag `vX.Y.Z` on `0.x`. The [`Release` workflow](.github/workflows/release.yml) builds the installers
+   and the update files into a draft release.
+3. Read the draft and publish it: installed apps find the new version at their next start.
+
+The workflow needs the `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` secrets, which sign
+the updates; its public key is in `tauri.conf.json`. With the `APPLE_*` secrets, it also signs and notarizes the
+macOS app.
+
 ## Contributing
 
 Thank you for considering contributing! Read [CONTRIBUTING.md](CONTRIBUTING.md).
