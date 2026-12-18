@@ -29,6 +29,12 @@ browser. There is nothing else to install: no PHP, no Composer, no Docker.
 - Everything lives in `~/.orbel/station`: the runtime in `runtimes/`, the list of projects in
   `projects.json`. Nothing is written in your projects except their `vendor/` folder.
 
+## PHP Runtimes
+
+The [`Runtimes` workflow](.github/workflows/runtimes.yml) builds one static FrankenPHP binary per PHP
+version (8.2 to 8.5) and system, with the extensions an Orbel API needs, and attaches them to the
+`runtimes-v1` release. A maintainer runs it by hand from the Actions tab when FrankenPHP or PHP ships a fix.
+
 ## Using the App
 
 | Action | What happens |
