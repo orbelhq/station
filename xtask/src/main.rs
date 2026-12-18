@@ -46,6 +46,12 @@ fn run(step: &[&str]) -> bool {
     };
 
     println!("> {}", step.join(" "));
+    // Windows runs npm through its npm.cmd script, which Command does not look up by itself.
+    let program = if cfg!(windows) && *program == "npm" {
+        "npm.cmd"
+    } else {
+        program
+    };
 
     Command::new(program)
         .args(args)
