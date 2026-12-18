@@ -8,6 +8,8 @@ All notable changes to Orbel Station are documented here. The format follows
 
 ### Added
 
+- Windows (x86_64): the app runs and updates itself on Windows, with an installer built on release; the
+  runtime is a zip unpacked on first use, and background programs open no console window.
 - Docker engine: a project with a Capsule `compose.yaml` can run with `docker compose` instead of the app's runtime,
   on the same port and PHP version; Stop stops its containers.
 - The logs of a server that stopped by itself stay visible, so the reason shows.

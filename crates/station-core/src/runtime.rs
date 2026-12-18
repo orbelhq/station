@@ -1,7 +1,8 @@
 use std::ffi::OsString;
 use std::fs::File;
 use std::path::{Path, PathBuf};
-use std::process::Command;
+
+use crate::process::command;
 
 use ureq::tls::{RootCerts, TlsConfig};
 
@@ -40,7 +41,14 @@ impl Runtime {
 
     #[must_use]
     pub fn frankenphp(&self) -> PathBuf {
-        self.dir().join("frankenphp")
+        self.dir().join(executable("frankenphp"))
+    }
+
+    /// The folder of the runtime's `php.ini`, for the `PHPRC` variable: the Windows runtime loads its
+    /// extensions through it, the static ones ignore it.
+    #[must_use]
+    pub fn ini_folder(&self) -> PathBuf {
+        self.dir()
     }
 
     #[must_use]
@@ -56,12 +64,8 @@ impl Runtime {
             let asset = asset_name(std::env::consts::OS, std::env::consts::ARCH, &self.php)
                 .ok_or(Error::UnsupportedPlatform)?;
             std::fs::create_dir_all(self.dir())?;
-            download(&format!("{RUNTIMES_URL}/{asset}"), &self.frankenphp())?;
-            make_executable(&self.frankenphp())?;
+            self.download_runtime(&asset)?;
         }
-
-        std::fs::write(self.php(), PHP_SHIM)?;
-        make_executable(&self.php())?;
 
         if self.composer().is_file() {
             return Ok(());
@@ -70,14 +74,36 @@ impl Runtime {
         download(COMPOSER_URL, &self.composer())
     }
 
+    /// A static binary on Linux and macOS, with a `php` command beside it; a zip that holds `php.exe` on Windows.
+    fn download_runtime(&self, asset: &str) -> Result<()> {
+        let url = format!("{RUNTIMES_URL}/{asset}");
+
+        if Path::new(asset).extension().is_some_and(|extension| extension == "zip") {
+            let archive = self.dir().join(asset);
+            download(&url, &archive)?;
+            unzip(&archive, &self.dir()).map_err(|error| Error::Download {
+                url,
+                reason: error.to_string(),
+            })?;
+
+            return Ok(std::fs::remove_file(archive)?);
+        }
+
+        download(&url, &self.frankenphp())?;
+        make_executable(&self.frankenphp())?;
+        std::fs::write(self.php(), PHP_SHIM)?;
+
+        make_executable(&self.php())
+    }
+
     /// Runs `composer <args>` in `folder` with the runtime's own PHP and waits for it.
     pub fn composer_run(&self, folder: &Path, args: &[&str]) -> Result<()> {
-        let output = Command::new(self.frankenphp())
-            .arg("php-cli")
+        let output = command(self.php())
             .arg(self.composer())
             .args(args)
             .arg("--no-interaction")
             .env("PHP_BINARY", self.php())
+            .env("PHPRC", self.ini_folder())
             .env("PATH", self.path_with_php())
             .current_dir(folder)
             .output()?;
@@ -101,7 +127,7 @@ impl Runtime {
     }
 
     fn php(&self) -> PathBuf {
-        self.dir().join("php")
+        self.dir().join(executable("php"))
     }
 
     /// The system `PATH` with the runtime folder first, so that `php` names the runtime's PHP.
@@ -121,6 +147,7 @@ pub fn asset_name(os: &str, arch: &str, php: &str) -> Option<String> {
         ("linux", "aarch64") => "linux-aarch64",
         ("macos", "x86_64") => "mac-x86_64",
         ("macos", "aarch64") => "mac-arm64",
+        ("windows", "x86_64") => return Some(format!("frankenphp-php{php}-windows-x86_64.zip")),
         _ => return None,
     };
 
@@ -145,6 +172,14 @@ fn download(url: &str, target: &Path) -> Result<()> {
     std::fs::rename(&partial, target)?;
 
     Ok(())
+}
+
+fn executable(name: &str) -> String {
+    format!("{name}{}", std::env::consts::EXE_SUFFIX)
+}
+
+fn unzip(archive: &Path, folder: &Path) -> zip::result::ZipResult<()> {
+    zip::ZipArchive::new(File::open(archive)?)?.extract(folder)
 }
 
 #[cfg(unix)]
@@ -177,6 +212,10 @@ mod tests {
             asset("linux", "x86_64").as_deref(),
             Some("frankenphp-php8.3-linux-x86_64")
         );
-        assert_eq!(asset("windows", "x86_64"), None);
+        assert_eq!(
+            asset("windows", "x86_64").as_deref(),
+            Some("frankenphp-php8.3-windows-x86_64.zip")
+        );
+        assert_eq!(asset("windows", "aarch64"), None);
     }
 }

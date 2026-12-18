@@ -18,16 +18,17 @@ Orbel Station is the desktop app that runs [Orbel](https://github.com/orbelhq/ph
 your computer in one click. Install the app, create or open a project, press Start: your API answers in the
 browser. There is nothing else to install: no PHP, no Composer, no Docker.
 
-> Orbel Station is a prototype. It runs on macOS and Linux; Windows comes with version 0.2.
+> Orbel Station is in early development. It runs on macOS, Linux and Windows (x86_64).
 
 ## How It Works
 
-- Each project runs on PHP 8.2, 8.3, 8.4 or 8.5. The first start on a version downloads its runtime: a static
-  [FrankenPHP](https://frankenphp.dev) binary, which is both the web server and the PHP command line. Composer
+- Each project runs on PHP 8.2, 8.3, 8.4 or 8.5. The first start on a version downloads its runtime:
+  [FrankenPHP](https://frankenphp.dev), which is both the web server and the PHP command line (a static
+  binary on macOS and Linux, `frankenphp.exe` with the official PHP build on Windows). Composer
   is downloaded once for all versions.
 - Each project runs in FrankenPHP worker mode on its own port, from `http://localhost:8000` up, and
   restarts its workers when a PHP file changes.
-- Everything lives in `~/.orbel/station`: one runtime per PHP version in `runtimes/`, the list of projects in
+- Everything lives in `~/.orbel/station` (`%USERPROFILE%\.orbel\station` on Windows): one runtime per PHP version in `runtimes/`, the list of projects in
   `projects.json`. Nothing is written in your projects except their `vendor/` folder.
 
 ## PHP Runtimes
