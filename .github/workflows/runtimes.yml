@@ -1,0 +1,93 @@
+name: Runtimes
+
+# Builds the static FrankenPHP binaries that Orbel Station downloads, one per PHP version and system,
+# and attaches them to the release named by `tag`. Run it by hand when FrankenPHP or PHP ships a fix.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release that receives the binaries
+        default: runtimes-v1
+        required: true
+      frankenphp:
+        description: FrankenPHP version
+        default: 1.14.2
+        required: true
+
+permissions:
+  contents: write
+
+env:
+  # The extensions an Orbel API needs, with the drivers of the Capsule services.
+  PHP_EXTENSIONS: >-
+    apcu,bcmath,ctype,curl,dom,fileinfo,filter,iconv,intl,mbregex,mbstring,opcache,openssl,pcntl,pdo,
+    pdo_mysql,pdo_pgsql,pdo_sqlite,phar,posix,redis,session,simplexml,sockets,sodium,sqlite3,tokenizer,
+    xml,xmlreader,xmlwriter,zip,zlib
+
+jobs:
+  release:
+    name: Release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Create the release when it does not exist yet
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "${{ inputs.tag }}" --repo "${{ github.repository }}" > /dev/null 2>&1 ||
+            gh release create "${{ inputs.tag }}" --repo "${{ github.repository }}" --target "${{ github.sha }}" \
+              --title "PHP runtimes" --latest=false \
+              --notes "Static FrankenPHP ${{ inputs.frankenphp }} binaries for Orbel Station, one per PHP version and system."
+
+  build:
+    name: PHP ${{ matrix.php }} (${{ matrix.system }})
+    needs: release
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.2', '8.3', '8.4', '8.5']
+        system: [linux-x86_64, linux-aarch64, mac-arm64, mac-x86_64]
+        include:
+          - system: linux-x86_64
+            runner: ubuntu-24.04
+          - system: linux-aarch64
+            runner: ubuntu-24.04-arm
+          - system: mac-arm64
+            runner: macos-15
+          - system: mac-x86_64
+            runner: macos-15-intel
+    env:
+      ASSET: frankenphp-php${{ matrix.php }}-${{ matrix.system }}
+    steps:
+      - name: Build on Linux (fully static, musl)
+        if: runner.os == 'Linux'
+        run: |
+          mkdir -p dist
+          docker run --rm --ulimit nofile=8192:8192 -v "$PWD/dist:/output" \
+            -e OUTPUT_DIR=/output -e SPC_LOGS_DIR=/output/log \
+            -e PHP_VERSION="${{ matrix.php }}" -e PHP_EXTENSIONS="${PHP_EXTENSIONS}" \
+            -e GITHUB_TOKEN="${{ github.token }}" \
+            "dunglas/frankenphp:static-builder-musl-${{ inputs.frankenphp }}"
+
+      - name: Build on macOS
+        if: runner.os == 'macOS'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          OUTPUT_DIR: ${{ github.workspace }}/dist
+          PHP_VERSION: ${{ matrix.php }}
+          FRANKENPHP_VERSION: ${{ inputs.frankenphp }}
+        run: |
+          git clone --depth 1 --branch "v${{ inputs.frankenphp }}" https://github.com/php/frankenphp.git
+          cd frankenphp && ./build-static.sh
+
+      - name: Check the binary runs the requested PHP version
+        run: |
+          binary="$(find dist -maxdepth 1 -type f -name 'frankenphp*' | head -n 1)"
+          mv "$binary" "$ASSET" && chmod +x "$ASSET"
+          version="$("./$ASSET" php-cli -r 'echo PHP_MAJOR_VERSION . "." . PHP_MINOR_VERSION;')"
+          test "$version" = "${{ matrix.php }}" || { echo "::error::Built PHP $version instead of ${{ matrix.php }}"; exit 1; }
+
+      - name: Attach to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ inputs.tag }}" "$ASSET" --repo "${{ github.repository }}" --clobber
