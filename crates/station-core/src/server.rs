@@ -1,29 +1,43 @@
+use std::io::ErrorKind;
+use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 
 use crate::logs::Logs;
-use crate::{Project, Result, Runtime};
+use crate::{Engine, Error, Project, Result, Runtime};
 
-/// A running project: FrankenPHP in worker mode, restarted by FrankenPHP itself when a PHP file changes.
+/// Where Docker installs its command on macOS: an app started from the Dock does not have it in its `PATH`.
+const DOCKER_FOLDERS: [&str; 3] = [
+    "/usr/local/bin",
+    "/opt/homebrew/bin",
+    "/Applications/Docker.app/Contents/Resources/bin",
+];
+
+/// A running project: FrankenPHP in worker mode, restarted by FrankenPHP itself when a PHP file changes,
+/// or the Capsule containers of the project, run by `docker compose`.
 #[derive(Debug)]
 pub struct Server {
     child: Child,
     logs: Logs,
+    /// The project folder when Docker runs it: its containers must be stopped with `docker compose`.
+    compose: Option<PathBuf>,
 }
 
 impl Server {
     pub fn start(runtime: &Runtime, project: &Project) -> Result<Self> {
-        let mut child = Command::new(runtime.frankenphp())
-            .args([
-                "php-server",
-                "--root",
-                "public",
-                "--worker",
-                "public/index.php",
-                "--watch",
-            ])
-            .args(["--listen", &format!("127.0.0.1:{}", project.port)])
-            .current_dir(&project.path)
-            .env("APP_ENV", "local")
+        let (command, compose) = match project.engine {
+            Engine::Native => (frankenphp(runtime, project), None),
+            Engine::Capsule => (compose_up(project), Some(project.path.clone())),
+        };
+        let capsule = compose.is_some();
+
+        Self::spawn(command, compose).map_err(|error| match error {
+            Error::Io(io) if capsule && io.kind() == ErrorKind::NotFound => Error::NoDocker,
+            other => other,
+        })
+    }
+
+    fn spawn(mut command: Command, compose: Option<PathBuf>) -> Result<Self> {
+        let mut child = command
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
@@ -38,7 +52,7 @@ impl Server {
             logs.follow(stderr);
         }
 
-        Ok(Self { child, logs })
+        Ok(Self { child, logs, compose })
     }
 
     /// Whether the process still runs; a server that crashed reports `false`.
@@ -56,6 +70,11 @@ impl Server {
     }
 
     fn kill(&mut self) {
+        // The containers outlive `docker compose up`: stop them first. A failure leaves them for Docker to show.
+        if let Some(folder) = self.compose.take() {
+            let _ = docker(&folder).args(["compose", "stop"]).output();
+        }
+
         // The process may have exited already: there is nothing left to stop then.
         let _ = self.child.kill();
         let _ = self.child.wait();
@@ -66,4 +85,47 @@ impl Drop for Server {
     fn drop(&mut self) {
         self.kill();
     }
+}
+
+fn frankenphp(runtime: &Runtime, project: &Project) -> Command {
+    let mut command = Command::new(runtime.frankenphp());
+    command
+        .args([
+            "php-server",
+            "--root",
+            "public",
+            "--worker",
+            "public/index.php",
+            "--watch",
+        ])
+        .args(["--listen", &format!("127.0.0.1:{}", project.port)])
+        .current_dir(&project.path)
+        .env("APP_ENV", "local");
+
+    command
+}
+
+/// `docker compose up` with the port and PHP version of the app: they win over the project's `.env`.
+fn compose_up(project: &Project) -> Command {
+    let mut command = docker(&project.path);
+    command
+        .args(["compose", "up", "--build"])
+        .env("APP_PORT", project.port.to_string())
+        .env("PHP_VERSION", &project.php);
+
+    command
+}
+
+fn docker(folder: &Path) -> Command {
+    let mut path = std::env::var_os("PATH").unwrap_or_default();
+
+    for extra in DOCKER_FOLDERS {
+        path.push(":");
+        path.push(extra);
+    }
+
+    let mut command = Command::new("docker");
+    command.current_dir(folder).env("PATH", path);
+
+    command
 }

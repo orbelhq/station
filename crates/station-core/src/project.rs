@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{Error, Result, DEFAULT_PHP};
 
-/// An Orbel project known to the app: its folder, its PHP version and the local port it answers on.
+/// An Orbel project known to the app: its folder, its PHP version, its engine and the local port it answers on.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Project {
     pub name: String,
@@ -12,6 +12,17 @@ pub struct Project {
     pub port: u16,
     #[serde(default = "default_php")]
     pub php: String,
+    #[serde(default)]
+    pub engine: Engine,
+}
+
+/// What runs the project: the PHP runtime of the app, or Docker through the project's Capsule `compose.yaml`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Engine {
+    #[default]
+    Native,
+    Capsule,
 }
 
 fn default_php() -> String {
@@ -27,6 +38,12 @@ impl Project {
     #[must_use]
     pub fn has_dependencies(&self) -> bool {
         self.path.join("vendor").join("autoload.php").is_file()
+    }
+
+    /// Whether Capsule wrote a `compose.yaml` in the project, so that it can run in Docker.
+    #[must_use]
+    pub fn has_compose(&self) -> bool {
+        self.path.join("compose.yaml").is_file()
     }
 }
 

@@ -7,9 +7,14 @@ export interface Project {
   path: string;
   port: number;
   php: string;
+  engine: Engine;
   url: string;
   running: boolean;
+  has_compose: boolean;
 }
+
+// "native" runs the PHP runtime of the app, "capsule" runs the project's compose.yaml in Docker.
+export type Engine = "native" | "capsule";
 
 export const phpVersions = () => invoke<string[]>("php_versions");
 export const projects = () => invoke<Project[]>("projects");
@@ -17,6 +22,7 @@ export const addProject = (path: string) => invoke("add_project", { path });
 export const createProject = (folder: string, name: string, php: string) =>
   invoke("create_project", { folder, name, php });
 export const setPhp = (name: string, php: string) => invoke("set_php", { name, php });
+export const setEngine = (name: string, engine: Engine) => invoke("set_engine", { name, engine });
 export const removeProject = (name: string) => invoke("remove_project", { name });
 export const startProject = (name: string) => invoke("start_project", { name });
 export const stopProject = (name: string) => invoke("stop_project", { name });

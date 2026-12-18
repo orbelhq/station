@@ -4,7 +4,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::{MutexGuard, PoisonError};
 
-use station_core::{Project, ProjectState, Runtime, Station, PHP_VERSIONS};
+use station_core::{Engine, Project, ProjectState, Runtime, Station, PHP_VERSIONS};
 use tauri::{AppHandle, State};
 
 use crate::App;
@@ -55,12 +55,16 @@ pub fn remove_project(app: State<'_, App>, name: &str) -> Answer<()> {
 }
 
 /// Downloads the runtime and installs the dependencies if needed, then starts the server.
+/// Capsule needs the dependencies too: its Dockerfile lives in `vendor/orbel/capsule`.
 #[tauri::command(async)]
 pub fn start_project(app: State<'_, App>, name: String) -> Answer<()> {
     let start = || {
         let project = station(&app).project(&name)?;
         let runtime = Runtime::new(&app.runtimes, &project.php);
-        runtime.install()?;
+
+        if project.engine == Engine::Native || !project.has_dependencies() {
+            runtime.install()?;
+        }
 
         if !project.has_dependencies() {
             runtime.composer_run(Path::new(&project.path), &["install"])?;
@@ -75,6 +79,13 @@ pub fn start_project(app: State<'_, App>, name: String) -> Answer<()> {
 #[tauri::command]
 pub fn set_php(app: State<'_, App>, name: &str, php: &str) -> Answer<()> {
     station(&app).set_php(name, php).map_err(|error| error.to_string())
+}
+
+#[tauri::command]
+pub fn set_engine(app: State<'_, App>, name: &str, engine: Engine) -> Answer<()> {
+    station(&app)
+        .set_engine(name, engine)
+        .map_err(|error| error.to_string())
 }
 
 #[tauri::command]
