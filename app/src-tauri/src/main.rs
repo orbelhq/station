@@ -52,12 +52,12 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             }
         })
         .invoke_handler(tauri::generate_handler![
-            commands::php_versions,
+            commands::languages,
             commands::projects,
             commands::add_project,
             commands::create_project,
             commands::remove_project,
-            commands::set_php,
+            commands::set_version,
             commands::set_engine,
             commands::start_project,
             commands::stop_project,

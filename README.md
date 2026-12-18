@@ -73,6 +73,13 @@ when `certutil` is installed (`libnss3-tools`); Firefox may ask to accept it onc
 
 The logs of a running project show in the main panel.
 
+## Languages
+
+Orbel Station runs Orbel projects in PHP today. Each language is one entry in the `LANGUAGES` table of
+`station-core` (its name, the manifest that marks a project, its versions), and each project records its
+language and version in `projects.json`. Go, Rust and the next languages join the table with their runtime
+when their Orbel skeleton is published.
+
 ## Development
 
 You need Rust (stable), Node.js 22 and, on Linux, the WebKitGTK libraries listed in

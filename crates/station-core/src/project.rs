@@ -1,17 +1,21 @@
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
-use crate::{Error, Result, DEFAULT_PHP};
+use crate::language::{Language, PHP};
 
-/// An Orbel project known to the app: its folder, its PHP version, its engine and the local port it answers on.
+/// An Orbel project known to the app: its folder, its language and version, its engine and its local port.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Project {
     pub name: String,
     pub path: PathBuf,
     pub port: u16,
-    #[serde(default = "default_php")]
-    pub php: String,
+    /// Files written before other languages existed hold PHP projects.
+    #[serde(default = "default_language")]
+    pub language: String,
+    /// The version of the language, such as `8.4`; files written before other languages call it `php`.
+    #[serde(default = "default_version", alias = "php")]
+    pub version: String,
     #[serde(default)]
     pub engine: Engine,
 }
@@ -25,11 +29,21 @@ pub enum Engine {
     Capsule,
 }
 
-fn default_php() -> String {
-    DEFAULT_PHP.to_owned()
+fn default_language() -> String {
+    PHP.name.to_owned()
+}
+
+fn default_version() -> String {
+    PHP.default_version.to_owned()
 }
 
 impl Project {
+    /// The project's language; a name that this version of the app does not know reads as PHP.
+    #[must_use]
+    pub fn language(&self) -> &'static Language {
+        Language::named(&self.language).unwrap_or(&PHP)
+    }
+
     #[must_use]
     pub fn url(&self) -> String {
         format!("http://localhost:{}", self.port)
@@ -58,17 +72,4 @@ impl Project {
     pub fn has_compose(&self) -> bool {
         self.path.join("compose.yaml").is_file()
     }
-}
-
-/// Fails unless the folder holds a `composer.json` that requires `orbel/framework`.
-pub(crate) fn ensure_orbel_project(path: &Path) -> Result<()> {
-    let not_orbel = || Error::NotAnOrbelProject(path.to_path_buf());
-    let manifest = std::fs::read_to_string(path.join("composer.json")).map_err(|_| not_orbel())?;
-    let manifest: serde_json::Value = serde_json::from_str(&manifest).map_err(|_| not_orbel())?;
-
-    if manifest["require"]["orbel/framework"].is_string() {
-        return Ok(());
-    }
-
-    Err(not_orbel())
 }

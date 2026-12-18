@@ -6,7 +6,8 @@ export interface Project {
   name: string;
   path: string;
   port: number;
-  php: string;
+  language: string;
+  version: string;
   engine: Engine;
   url: string;
   running: boolean;
@@ -16,12 +17,20 @@ export interface Project {
 // "native" runs the PHP runtime of the app, "capsule" runs the project's compose.yaml in Docker.
 export type Engine = "native" | "capsule";
 
-export const phpVersions = () => invoke<string[]>("php_versions");
+// A language Orbel projects are written in, as the Rust core lists them.
+export interface Language {
+  name: string;
+  label: string;
+  versions: string[];
+  default_version: string;
+}
+
+export const languages = () => invoke<Language[]>("languages");
 export const projects = () => invoke<Project[]>("projects");
 export const addProject = (path: string) => invoke("add_project", { path });
-export const createProject = (folder: string, name: string, php: string) =>
-  invoke("create_project", { folder, name, php });
-export const setPhp = (name: string, php: string) => invoke("set_php", { name, php });
+export const createProject = (folder: string, name: string, version: string) =>
+  invoke("create_project", { folder, name, version });
+export const setVersion = (name: string, version: string) => invoke("set_version", { name, version });
 export const setEngine = (name: string, engine: Engine) => invoke("set_engine", { name, engine });
 export const removeProject = (name: string) => invoke("remove_project", { name });
 export const startProject = (name: string) => invoke("start_project", { name });

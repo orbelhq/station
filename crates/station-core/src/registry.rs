@@ -1,7 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use crate::project::ensure_orbel_project;
-use crate::{Engine, Error, Project, Result, DEFAULT_PHP, PHP_VERSIONS};
+use crate::{Engine, Error, Language, Project, Result};
 
 /// The first port given to a project; each new project takes the next free one.
 const FIRST_PORT: u16 = 8000;
@@ -48,7 +47,7 @@ impl Registry {
     /// Adds the Orbel project in `path` with a free port; adding a known folder again returns it unchanged.
     pub fn add(&mut self, path: &Path) -> Result<Project> {
         let path = path.canonicalize()?;
-        ensure_orbel_project(&path)?;
+        let language = Language::of(&path).ok_or_else(|| Error::NotAnOrbelProject(path.clone()))?;
 
         if let Some(known) = self.projects.iter().find(|project| project.path == path) {
             return Ok(known.clone());
@@ -57,7 +56,8 @@ impl Registry {
         let project = Project {
             name: self.free_name(&path),
             port: self.free_port(),
-            php: DEFAULT_PHP.to_owned(),
+            language: language.name.to_owned(),
+            version: language.default_version.to_owned(),
             engine: Engine::Native,
             path,
         };
@@ -67,13 +67,20 @@ impl Registry {
         Ok(project)
     }
 
-    /// Changes the PHP version a project runs on; it must be one of [`PHP_VERSIONS`].
-    pub fn set_php(&mut self, name: &str, php: &str) -> Result<()> {
-        if !PHP_VERSIONS.contains(&php) {
-            return Err(Error::UnsupportedPhp(php.to_owned()));
+    /// Changes the version a project runs on; it must be one of its language's versions.
+    pub fn set_version(&mut self, name: &str, version: &str) -> Result<()> {
+        let project = self.find_mut(name)?;
+        let language = project.language();
+
+        if !language.supports(version) {
+            return Err(Error::UnsupportedVersion {
+                language: language.label,
+                version: version.to_owned(),
+                available: language.versions.join(", "),
+            });
         }
 
-        php.clone_into(&mut self.find_mut(name)?.php);
+        version.clone_into(&mut project.version);
 
         self.save()
     }

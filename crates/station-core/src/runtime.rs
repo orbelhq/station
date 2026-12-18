@@ -12,12 +12,6 @@ use crate::{Error, Result};
 const RUNTIMES_URL: &str = "https://github.com/orbelhq/station/releases/download/runtimes-v1";
 const COMPOSER_URL: &str = "https://github.com/composer/composer/releases/latest/download/composer.phar";
 
-/// The PHP versions a project can run on, oldest first.
-pub const PHP_VERSIONS: [&str; 4] = ["8.2", "8.3", "8.4", "8.5"];
-
-/// The version given to a new project.
-pub const DEFAULT_PHP: &str = "8.4";
-
 /// A `php` command for Composer scripts and project tools: FrankenPHP's own PHP CLI.
 const PHP_SHIM: &str = "#!/bin/sh\nexec \"$(dirname \"$0\")/frankenphp\" php-cli \"$@\"\n";
 
@@ -30,7 +24,7 @@ pub struct Runtime {
 }
 
 impl Runtime {
-    /// The runtime of `php` (one of [`PHP_VERSIONS`]) under the `root` folder of every runtime.
+    /// The runtime of `php` (one of [`PHP`](crate::PHP)'s versions) under the `root` folder of every runtime.
     #[must_use]
     pub fn new(root: impl Into<PathBuf>, php: &str) -> Self {
         Self {
@@ -119,7 +113,7 @@ impl Runtime {
     }
 
     fn dir(&self) -> PathBuf {
-        self.root.join(format!("php{}", self.php))
+        self.root.join(format!("{}{}", crate::PHP.name, self.php))
     }
 
     fn composer(&self) -> PathBuf {
@@ -145,7 +139,6 @@ pub fn asset_name(os: &str, arch: &str, php: &str) -> Option<String> {
     let system = match (os, arch) {
         ("linux", "x86_64") => "linux-x86_64",
         ("linux", "aarch64") => "linux-aarch64",
-        ("macos", "x86_64") => "mac-x86_64",
         ("macos", "aarch64") => "mac-arm64",
         ("windows", "x86_64") => return Some(format!("frankenphp-php{php}-windows-x86_64.zip")),
         _ => return None,
@@ -219,5 +212,6 @@ mod tests {
             Some("frankenphp-php8.3-windows-x86_64.zip")
         );
         assert_eq!(asset("windows", "aarch64"), None);
+        assert_eq!(asset("macos", "x86_64"), None);
     }
 }
