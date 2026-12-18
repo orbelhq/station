@@ -25,9 +25,29 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["app", "dmg", "deb", "appimage"],
+    "targets": [
+      "app",
+      "dmg",
+      "deb",
+      "appimage"
+    ],
     "category": "DeveloperTool",
     "shortDescription": "Run Orbel projects on your computer in one click.",
-    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"]
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "createUpdaterArtifacts": true
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEQwNTFDQjY4NDk5MzQ2RkQKUldUOVJwTkphTXRSMEIzOG5XWkZZeW9WQURLa1VKRzZnKzE2VVp0c3I0NkpNR3ZoNTJZeWpzNDAK",
+      "endpoints": [
+        "https://github.com/orbelhq/station/releases/latest/download/latest.json"
+      ]
+    }
   }
 }
