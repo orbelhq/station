@@ -22,21 +22,24 @@ browser. There is nothing else to install: no PHP, no Composer, no Docker.
 
 ## How It Works
 
-- The first start downloads the PHP runtime: a static [FrankenPHP](https://frankenphp.dev) binary, which is
-  both the web server and the PHP command line, and Composer.
+- Each project runs on PHP 8.2, 8.3, 8.4 or 8.5. The first start on a version downloads its runtime: a static
+  [FrankenPHP](https://frankenphp.dev) binary, which is both the web server and the PHP command line. Composer
+  is downloaded once for all versions.
 - Each project runs in FrankenPHP worker mode on its own port, from `http://localhost:8000` up, and
   restarts its workers when a PHP file changes.
-- Everything lives in `~/.orbel/station`: the runtime in `runtimes/`, the list of projects in
+- Everything lives in `~/.orbel/station`: one runtime per PHP version in `runtimes/`, the list of projects in
   `projects.json`. Nothing is written in your projects except their `vendor/` folder.
 
 ## Using the App
 
 | Action | What happens |
 | --- | --- |
-| **New project** | Type a name, pick a folder: the app creates the project from `orbel/php`. |
+| **New project** | Type a name, choose the PHP version, pick a folder: the app creates the project from `orbel/php`. |
+| **PHP version** | Switches a project to another PHP version; a running project stops and starts again on Start. |
 | **Open a folder** | Adds an existing project: its `composer.json` must require `orbel/framework`. |
 | **Start** | Installs the dependencies if `vendor/` is missing, then starts the server. |
-| **Stop** | Stops the server. Closing the app stops every server too. |
+| **Stop** | Stops the server. |
+| **Menu bar icon** | Opens the window, stops every project, or quits. Closing the window keeps the projects running; quitting stops them. |
 | **Remove** | Forgets the project. Its folder stays on disk. |
 
 The logs of a running project show in the main panel.

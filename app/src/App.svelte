@@ -11,6 +11,8 @@
   let busy = $state(false);
   let error = $state("");
   let newName = $state("");
+  let versions = $state<string[]>([]);
+  let newPhp = $state("8.4");
 
   const current = $derived(list.find((project) => project.name === selected) ?? list[0]);
 
@@ -45,13 +47,14 @@
     const folder = await pickFolder({ directory: true, title: "Create the project in" });
 
     if (folder !== null && newName !== "") {
-      await attempt(() => api.createProject(folder, newName));
+      await attempt(() => api.createProject(folder, newName, newPhp));
       selected = newName;
       newName = "";
     }
   }
 
   onMount(() => {
+    api.phpVersions().then((list) => (versions = list));
     refresh();
     const timer = setInterval(refresh, 1000);
 
@@ -77,6 +80,11 @@
 
     <form onsubmit={(event) => { event.preventDefault(); create(); }}>
       <input placeholder="new-api" bind:value={newName} pattern="[a-z0-9-]+" />
+      <select bind:value={newPhp} aria-label="PHP version of the new project">
+        {#each versions as version (version)}
+          <option value={version}>PHP {version}</option>
+        {/each}
+      </select>
       <button class="primary" disabled={busy || newName === ""}>New project</button>
     </form>
     <button disabled={busy} onclick={openFolder}>Open a folder</button>
@@ -94,6 +102,16 @@
           <p class="path">{current.path}</p>
         </div>
         <div class="actions">
+          <select
+            value={current.php}
+            disabled={busy}
+            aria-label="PHP version"
+            onchange={(event) => attempt(() => api.setPhp(current.name, event.currentTarget.value))}
+          >
+            {#each versions as version (version)}
+              <option value={version}>PHP {version}</option>
+            {/each}
+          </select>
           {#if current.running}
             <button onclick={() => openUrl(current.url)}>Open {current.url}</button>
             <button disabled={busy} onclick={() => attempt(() => api.stopProject(current.name))}>Stop</button>

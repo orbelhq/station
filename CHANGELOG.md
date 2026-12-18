@@ -8,6 +8,9 @@ All notable changes to Orbel Station are documented here. The format follows
 
 ### Added
 
+- PHP version per project: 8.2, 8.3, 8.4 or 8.5, chosen when the project is created and changed at any time;
+  each version's runtime downloads on first use into `~/.orbel/station/runtimes/php<version>`.
+- Menu bar icon: open the window, stop every project or quit. Closing the window keeps the projects running.
 - Prototype of the desktop app on macOS and Linux: create a project from `orbel/php` or open an existing one,
   start and stop it on its own local port, follow its logs.
 - The first start downloads the static FrankenPHP runtime and Composer into `~/.orbel/station/runtimes`:

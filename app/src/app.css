@@ -57,7 +57,8 @@ button:disabled {
   cursor: default;
 }
 
-input {
+input,
+select {
   font: inherit;
   border: 1px solid var(--line);
   border-radius: 8px;

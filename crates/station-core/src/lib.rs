@@ -15,6 +15,6 @@ pub use error::{Error, Result};
 pub use home::Home;
 pub use project::Project;
 pub use registry::Registry;
-pub use runtime::Runtime;
+pub use runtime::{Runtime, DEFAULT_PHP, PHP_VERSIONS};
 pub use server::Server;
 pub use station::{ProjectState, Station};
