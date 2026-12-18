@@ -32,9 +32,11 @@ browser. There is nothing else to install: no PHP, no Composer, no Docker.
 
 ## PHP Runtimes
 
-The [`Runtimes` workflow](.github/workflows/runtimes.yml) builds one static FrankenPHP binary per PHP
-version (8.2 to 8.5) and system, with the extensions an Orbel API needs, and attaches them to the
-`runtimes-v1` release. A maintainer runs it by hand from the Actions tab when FrankenPHP or PHP ships a fix.
+The [`Runtimes` workflow](.github/workflows/runtimes.yml) builds one FrankenPHP runtime per PHP version
+(8.2 to 8.5) and system, with the extensions an Orbel API needs, and attaches them to the `runtimes-v1`
+release: a static binary on Linux and macOS, and on Windows a zip of `frankenphp.exe` with the official PHP
+build, its DLLs and a `php.ini`. A maintainer runs it by hand from the Actions tab when FrankenPHP or PHP
+ships a fix.
 
 ## Using the App
 
