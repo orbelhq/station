@@ -92,12 +92,8 @@ cargo xtask check                   # the only verification command
 npm --prefix app run tauri build    # installers in target/release/bundle
 ```
 
-| Folder | Content |
-| --- | --- |
-| `crates/station-core` | The engine: runtime download, projects, servers, logs. No user interface. |
-| `app/src-tauri` | The desktop app: Tauri commands over `station-core`. |
-| `app/src` | The interface, in Svelte and TypeScript. |
-| `xtask` | `cargo xtask check`. |
+[AGENTS.md](AGENTS.md) maps the code, layer by layer, and gives the steps to add an action, a PHP
+version or an extension. [CONTRIBUTING.md](CONTRIBUTING.md) explains how to send a change.
 
 ## Releasing
 
