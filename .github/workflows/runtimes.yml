@@ -52,7 +52,7 @@ jobs:
       fail-fast: false
       matrix:
         php: ['8.2', '8.3', '8.4', '8.5']
-        system: [linux-x86_64, linux-aarch64, mac-arm64, mac-x86_64]
+        system: [linux-x86_64, linux-aarch64, mac-arm64]
         include:
           - system: linux-x86_64
             runner: ubuntu-24.04
@@ -60,8 +60,6 @@ jobs:
             runner: ubuntu-24.04-arm
           - system: mac-arm64
             runner: macos-15
-          - system: mac-x86_64
-            runner: macos-15-intel
     env:
       ASSET: frankenphp-php${{ matrix.php }}-${{ matrix.system }}
       PHP_VERSION: ${{ matrix.php }}
@@ -87,7 +85,8 @@ jobs:
       - name: Check the binary runs the requested PHP version
         run: |
           binary="$(find dist -maxdepth 1 -type f -name 'frankenphp*' | head -n 1)"
-          mv "$binary" "$ASSET" && chmod +x "$ASSET"
+          # A copy belongs to the runner: the Linux build writes its files as root from Docker.
+          cp "$binary" "$ASSET" && chmod +x "$ASSET"
           version="$("./$ASSET" php-cli -r 'echo PHP_MAJOR_VERSION . "." . PHP_MINOR_VERSION;')"
           test "$version" = "$PHP_VERSION" || { echo "::error::Built PHP $version instead of $PHP_VERSION"; exit 1; }
 

@@ -21,9 +21,6 @@ jobs:
           - name: macOS (Apple silicon)
             runner: macos-15
             target: aarch64-apple-darwin
-          - name: macOS (Intel)
-            runner: macos-15
-            target: x86_64-apple-darwin
           # The oldest supported runner: its glibc sets the oldest Linux the AppImage and .deb run on.
           - name: Linux
             runner: ubuntu-22.04

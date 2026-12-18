@@ -19,13 +19,13 @@ All notable changes to Orbel Station are documented here. The format follows
   on the same port and PHP version; Stop stops its containers.
 - The logs of a server that stopped by itself stay visible, so the reason shows.
 - Automatic updates: at startup the app installs a newer published version in the background and offers to restart.
-- `Release` workflow: a `vX.Y.Z` tag builds the macOS (Apple silicon, Intel) and Linux (AppImage, .deb) installers
+- `Release` workflow: a `vX.Y.Z` tag builds the macOS (Apple silicon) and Linux (AppImage, .deb) installers
   and the signed update files into a draft release; macOS builds are signed and notarized once the Apple secrets exist.
 - PHP version per project: 8.2, 8.3, 8.4 or 8.5, chosen when the project is created and changed at any time;
   each version's runtime downloads on first use into `~/.orbel/station/runtimes/php<version>`.
 - Menu bar icon: open the window, stop every project or quit. Closing the window keeps the projects running.
 - `Runtimes` workflow: builds static FrankenPHP binaries for PHP 8.2, 8.3, 8.4 and 8.5 on Linux (x86_64, aarch64)
-  and macOS (Apple silicon, Intel), and attaches them to the `runtimes-v1` release.
+  and macOS (Apple silicon), and attaches them to the `runtimes-v1` release.
 - Prototype of the desktop app on macOS and Linux: create a project from `orbel/php` or open an existing one,
   start and stop it on its own local port, follow its logs.
 - The first start downloads the static FrankenPHP runtime and Composer into `~/.orbel/station/runtimes`:
