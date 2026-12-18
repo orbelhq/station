@@ -2,6 +2,7 @@
 //!
 //! The desktop app is a thin layer over this crate, so everything here works and is tested without a window.
 
+mod domains;
 mod error;
 mod home;
 mod logs;
@@ -11,6 +12,7 @@ mod runtime;
 mod server;
 mod station;
 
+pub use domains::{hosts, Domains};
 pub use error::{Error, Result};
 pub use home::Home;
 pub use project::{Engine, Project};

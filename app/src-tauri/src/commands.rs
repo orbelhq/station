@@ -4,7 +4,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::{MutexGuard, PoisonError};
 
-use station_core::{Engine, Project, ProjectState, Runtime, Station, PHP_VERSIONS};
+use station_core::{Engine, Project, ProjectState, Runtime, Station, DEFAULT_PHP, PHP_VERSIONS};
 use tauri::{AppHandle, State};
 
 use crate::App;
@@ -96,6 +96,24 @@ pub fn stop_project(app: State<'_, App>, name: &str) {
 #[tauri::command]
 pub fn logs(app: State<'_, App>, name: &str) -> Vec<String> {
     station(&app).logs(name)
+}
+
+#[tauri::command]
+pub fn domains_enabled(app: State<'_, App>) -> bool {
+    station(&app).domains_enabled()
+}
+
+/// Turns on the `.test` domains: the system asks once for the administrator password.
+#[tauri::command(async)]
+pub fn enable_domains(app: State<'_, App>) -> Answer<()> {
+    let enable = || {
+        let runtime = Runtime::new(&app.runtimes, DEFAULT_PHP);
+        runtime.install()?;
+
+        station(&app).enable_domains(&runtime.frankenphp())
+    };
+
+    enable().map_err(|error| error.to_string())
 }
 
 /// Restarts the app on the version the updater installed; the exit stops every server first.

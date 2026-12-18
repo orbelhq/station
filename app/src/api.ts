@@ -27,6 +27,8 @@ export const removeProject = (name: string) => invoke("remove_project", { name }
 export const startProject = (name: string) => invoke("start_project", { name });
 export const stopProject = (name: string) => invoke("stop_project", { name });
 export const logs = (name: string) => invoke<string[]>("logs", { name });
+export const domainsEnabled = () => invoke<boolean>("domains_enabled");
+export const enableDomains = () => invoke("enable_domains");
 export const restart = () => invoke("restart");
 
 // Fires once a newer version is installed; it takes effect after a restart.

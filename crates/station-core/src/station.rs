@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 
-use crate::{Engine, Home, Project, Registry, Result, Runtime, Server};
+use crate::{Domains, Engine, Home, Project, Registry, Result, Runtime, Server};
 
 /// A project as the app shows it.
 #[derive(Debug, Clone, Serialize)]
@@ -22,24 +22,38 @@ pub struct Station {
     runtimes: PathBuf,
     registry: Registry,
     servers: HashMap<String, Server>,
+    domains: Domains,
+    proxy: Option<Server>,
 }
 
 impl Station {
     pub fn open(home: &Home) -> Result<Self> {
+        let domains = Domains::new(home.domains());
+        // A proxy that cannot start leaves the projects reachable on their ports.
+        let proxy = domains.is_enabled().then(|| domains.proxy().ok()).flatten();
+
         Ok(Self {
             runtimes: home.runtimes(),
             registry: Registry::load(home.projects_file())?,
             servers: HashMap::new(),
+            domains,
+            proxy,
         })
     }
 
     pub fn projects(&mut self) -> Vec<ProjectState> {
+        let domains = self.domains.is_enabled();
+
         self.registry
             .projects()
             .iter()
             .map(|project| ProjectState {
                 project: project.clone(),
-                url: project.url(),
+                url: if domains {
+                    format!("https://{}", project.domain())
+                } else {
+                    project.url()
+                },
                 running: self.servers.get_mut(&project.name).is_some_and(Server::is_running),
                 has_compose: project.has_compose(),
             })
@@ -51,13 +65,47 @@ impl Station {
     }
 
     pub fn add(&mut self, path: &Path) -> Result<Project> {
-        self.registry.add(path)
+        let project = self.registry.add(path)?;
+        self.follow_domains()?;
+
+        Ok(project)
     }
 
     pub fn remove(&mut self, name: &str) -> Result<()> {
         self.stop(name);
+        self.registry.remove(name)?;
 
-        self.registry.remove(name)
+        self.follow_domains()
+    }
+
+    #[must_use]
+    pub fn domains_enabled(&self) -> bool {
+        self.domains.is_enabled()
+    }
+
+    /// Turns on the `.test` domains; `frankenphp` is an installed runtime, copied to serve as the proxy.
+    pub fn enable_domains(&mut self, frankenphp: &Path) -> Result<()> {
+        self.domains.enable(frankenphp, self.registry.projects())?;
+
+        self.restart_proxy()
+    }
+
+    fn follow_domains(&mut self) -> Result<()> {
+        if !self.domains.is_enabled() {
+            return Ok(());
+        }
+
+        self.domains.update(self.registry.projects())?;
+
+        self.restart_proxy()
+    }
+
+    fn restart_proxy(&mut self) -> Result<()> {
+        // The previous proxy must free port 443 before the next one starts.
+        self.proxy = None;
+        self.proxy = Some(self.domains.proxy()?);
+
+        Ok(())
     }
 
     /// Starts the project's server; the runtime and the project's dependencies must be installed first.
@@ -99,6 +147,7 @@ impl Station {
 
     pub fn stop_all(&mut self) {
         self.servers.clear();
+        self.proxy = None;
     }
 
     #[must_use]

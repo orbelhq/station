@@ -62,6 +62,8 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             commands::start_project,
             commands::stop_project,
             commands::logs,
+            commands::domains_enabled,
+            commands::enable_domains,
             commands::restart,
         ])
         .build(tauri::generate_context!())?

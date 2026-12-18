@@ -14,6 +14,7 @@
   let versions = $state<string[]>([]);
   let newPhp = $state("8.4");
   let update = $state("");
+  let domains = $state(true);
 
   const current = $derived(list.find((project) => project.name === selected) ?? list[0]);
 
@@ -33,6 +34,7 @@
 
   async function refresh() {
     list = await api.projects();
+    domains = await api.domainsEnabled();
     lines = current ? await api.logs(current.name) : [];
   }
 
@@ -90,6 +92,15 @@
       <button class="primary" disabled={busy || newName === ""}>New project</button>
     </form>
     <button disabled={busy} onclick={openFolder}>Open a folder</button>
+    {#if !domains}
+      <button
+        disabled={busy}
+        title="Serve each project on https://name.test; asks once for the administrator password"
+        onclick={() => attempt(api.enableDomains)}
+      >
+        Use .test domains
+      </button>
+    {/if}
   </aside>
 
   <main>
