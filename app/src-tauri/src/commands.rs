@@ -4,7 +4,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::{MutexGuard, PoisonError};
 
-use station_core::{Project, ProjectState, Station};
+use station_core::{Project, ProjectState, Runtime, Station, PHP_VERSIONS};
 use tauri::State;
 
 use crate::App;
@@ -17,6 +17,11 @@ fn station(app: &App) -> MutexGuard<'_, Station> {
 }
 
 #[tauri::command]
+pub fn php_versions() -> Vec<&'static str> {
+    PHP_VERSIONS.to_vec()
+}
+
+#[tauri::command]
 pub fn projects(app: State<'_, App>) -> Vec<ProjectState> {
     station(&app).projects()
 }
@@ -26,15 +31,19 @@ pub fn add_project(app: State<'_, App>, path: PathBuf) -> Answer<Project> {
     station(&app).add(&path).map_err(|error| error.to_string())
 }
 
-/// Downloads the runtime if needed, creates the project from `orbel/php`, then adds it.
+/// Downloads the runtime if needed, creates the project from `orbel/php` with that PHP version, then adds it.
 #[tauri::command(async)]
-pub fn create_project(app: State<'_, App>, folder: PathBuf, name: String) -> Answer<Project> {
+pub fn create_project(app: State<'_, App>, folder: PathBuf, name: String, php: String) -> Answer<Project> {
     let create = || {
-        app.runtime.install()?;
-        app.runtime
-            .composer_run(&folder, &["create-project", "orbel/php", &name])?;
+        let runtime = Runtime::new(&app.runtimes, &php);
+        runtime.install()?;
+        runtime.composer_run(&folder, &["create-project", "orbel/php", &name])?;
 
-        station(&app).add(&folder.join(&name))
+        let mut station = station(&app);
+        let project = station.add(&folder.join(&name))?;
+        station.set_php(&project.name, &php)?;
+
+        station.project(&project.name)
     };
 
     create().map_err(|error| error.to_string())
@@ -50,16 +59,22 @@ pub fn remove_project(app: State<'_, App>, name: &str) -> Answer<()> {
 pub fn start_project(app: State<'_, App>, name: String) -> Answer<()> {
     let start = || {
         let project = station(&app).project(&name)?;
-        app.runtime.install()?;
+        let runtime = Runtime::new(&app.runtimes, &project.php);
+        runtime.install()?;
 
         if !project.has_dependencies() {
-            app.runtime.composer_run(Path::new(&project.path), &["install"])?;
+            runtime.composer_run(Path::new(&project.path), &["install"])?;
         }
 
         station(&app).start(&name)
     };
 
     start().map_err(|error| error.to_string())
+}
+
+#[tauri::command]
+pub fn set_php(app: State<'_, App>, name: &str, php: &str) -> Answer<()> {
+    station(&app).set_php(name, php).map_err(|error| error.to_string())
 }
 
 #[tauri::command]

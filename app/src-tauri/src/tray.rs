@@ -1,0 +1,42 @@
+use tauri::image::Image;
+use tauri::menu::{Menu, MenuItem};
+use tauri::tray::TrayIconBuilder;
+use tauri::{AppHandle, Manager};
+
+use crate::{commands, App};
+
+/// A monochrome mark: macOS tints it to match the menu bar.
+const ICON: &[u8] = include_bytes!("../icons/tray.png");
+
+/// The menu bar icon: show the window, stop every project, or quit.
+pub fn build(app: &AppHandle) -> tauri::Result<()> {
+    let menu = Menu::with_items(
+        app,
+        &[
+            &MenuItem::with_id(app, "show", "Open Orbel Station", true, None::<&str>)?,
+            &MenuItem::with_id(app, "stop-all", "Stop all projects", true, None::<&str>)?,
+            &MenuItem::with_id(app, "quit", "Quit Orbel Station", true, None::<&str>)?,
+        ],
+    )?;
+
+    TrayIconBuilder::with_id("main")
+        .icon_templated(Image::from_bytes(ICON)?)
+        .tooltip("Orbel Station")
+        .menu(&menu)
+        .on_menu_event(|app, event| match event.id().as_ref() {
+            "show" => show(app),
+            "stop-all" => commands::stop_all(&app.state::<App>()),
+            "quit" => app.exit(0),
+            _ => {}
+        })
+        .build(app)?;
+
+    Ok(())
+}
+
+fn show(app: &AppHandle) {
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.show();
+        let _ = window.set_focus();
+    }
+}

@@ -15,7 +15,7 @@ It is a Tauri 2 app: a Rust engine and a Svelte interface.
 | --- | --- |
 | `crates/station-core/src` | `Runtime` (FrankenPHP and Composer download), `Registry` (projects.json), `Server` (one FrankenPHP process), `Station` (projects and their servers) |
 | `crates/station-core/tests` | Integration tests, one file per type |
-| `app/src-tauri/src` | `main.rs` builds the app; `commands.rs` holds one Tauri command per action |
+| `app/src-tauri/src` | `main.rs` builds the app; `commands.rs` holds one Tauri command per action; `tray.rs` the menu bar icon |
 | `app/src` | `App.svelte` (the window), `api.ts` (one function per command), `app.css` (design tokens) |
 
 ## Rules

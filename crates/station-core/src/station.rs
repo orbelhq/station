@@ -1,5 +1,5 @@
 use std::collections::HashMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 
@@ -17,7 +17,7 @@ pub struct ProjectState {
 /// The projects and the servers that run them. Slow work (downloads, Composer) happens outside, with `Runtime`.
 #[derive(Debug)]
 pub struct Station {
-    runtime: Runtime,
+    runtimes: PathBuf,
     registry: Registry,
     servers: HashMap<String, Server>,
 }
@@ -25,7 +25,7 @@ pub struct Station {
 impl Station {
     pub fn open(home: &Home) -> Result<Self> {
         Ok(Self {
-            runtime: Runtime::new(home.runtimes()),
+            runtimes: home.runtimes(),
             registry: Registry::load(home.projects_file())?,
             servers: HashMap::new(),
         })
@@ -64,9 +64,17 @@ impl Station {
         let project = self.registry.find(name)?;
 
         if !self.servers.contains_key(name) {
-            let server = Server::start(&self.runtime, project)?;
+            let server = Server::start(&Runtime::new(&self.runtimes, &project.php), project)?;
             self.servers.insert(name.to_owned(), server);
         }
+
+        Ok(())
+    }
+
+    /// Changes the project's PHP version; a running server stops, since it runs the previous version.
+    pub fn set_php(&mut self, name: &str, php: &str) -> Result<()> {
+        self.registry.set_php(name, php)?;
+        self.stop(name);
 
         Ok(())
     }

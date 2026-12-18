@@ -75,3 +75,29 @@ fn it_saves_the_projects_between_runs() {
     assert_eq!(reloaded.find("shop").unwrap().port, 8000);
     assert!(matches!(reloaded.find("blog"), Err(Error::UnknownProject(_))));
 }
+
+#[test]
+fn it_changes_the_php_version_of_a_project() {
+    let dir = TempDir::new().unwrap();
+    let file = dir.path().join("projects.json");
+    let mut registry = Registry::load(&file).unwrap();
+    let shop = registry.add(&orbel_project(dir.path(), "shop")).unwrap();
+
+    registry.set_php("shop", "8.2").unwrap();
+    let refused = registry.set_php("shop", "7.4");
+
+    assert_eq!(shop.php, "8.4");
+    assert_eq!(Registry::load(&file).unwrap().find("shop").unwrap().php, "8.2");
+    assert!(matches!(refused, Err(Error::UnsupportedPhp(_))));
+}
+
+#[test]
+fn it_reads_a_projects_file_written_before_php_versions() {
+    let dir = TempDir::new().unwrap();
+    let file = dir.path().join("projects.json");
+    std::fs::write(&file, r#"[{"name": "shop", "path": "/srv/shop", "port": 8000}]"#).unwrap();
+
+    let registry = Registry::load(&file).unwrap();
+
+    assert_eq!(registry.find("shop").unwrap().php, "8.4");
+}

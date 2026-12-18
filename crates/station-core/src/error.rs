@@ -18,6 +18,9 @@ pub enum Error {
     #[error("no project is named {0}")]
     UnknownProject(String),
 
+    #[error("PHP {0} is not available: choose 8.2, 8.3, 8.4 or 8.5")]
+    UnsupportedPhp(String),
+
     #[error("Orbel Station does not run on this system yet")]
     UnsupportedPlatform,
 

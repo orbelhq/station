@@ -2,14 +2,20 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
-use crate::{Error, Result};
+use crate::{Error, Result, DEFAULT_PHP};
 
-/// An Orbel project known to the app: its folder and the local port it answers on.
+/// An Orbel project known to the app: its folder, its PHP version and the local port it answers on.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Project {
     pub name: String,
     pub path: PathBuf,
     pub port: u16,
+    #[serde(default = "default_php")]
+    pub php: String,
+}
+
+fn default_php() -> String {
+    DEFAULT_PHP.to_owned()
 }
 
 impl Project {
