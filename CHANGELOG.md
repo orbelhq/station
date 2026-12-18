@@ -12,7 +12,7 @@ All notable changes to Orbel Station are documented here. The format follows
   with `php` still load), and every language is one entry in a `LANGUAGES` table, ready for Go and Rust.
 - Local domains: **Use .test domains** serves each project on `https://<name>.test` through one FrankenPHP proxy
   on port 443, with a local certificate authority trusted by the system, after a single administrator prompt.
-- `Runtimes` workflow: Windows x86_64 runtimes for PHP 8.2 to 8.5, `frankenphp.exe` built against the official
+- `Runtimes` workflow: Windows x86_64 runtimes for PHP 8.4 and 8.5, `frankenphp.exe` built against the official
   PHP build and zipped with it.
 - Windows (x86_64): the app runs and updates itself on Windows, with an installer built on release; the
   runtime is a zip unpacked on first use, background programs open no console window, and the `.test` domains

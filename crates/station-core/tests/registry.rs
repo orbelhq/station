@@ -83,11 +83,11 @@ fn it_changes_the_version_of_a_project() {
     let mut registry = Registry::load(&file).unwrap();
     let shop = registry.add(&orbel_project(dir.path(), "shop")).unwrap();
 
-    registry.set_version("shop", "8.2").unwrap();
+    registry.set_version("shop", "8.5").unwrap();
     let refused = registry.set_version("shop", "7.4");
 
     assert_eq!((shop.language.as_str(), shop.version.as_str()), ("php", "8.4"));
-    assert_eq!(Registry::load(&file).unwrap().find("shop").unwrap().version, "8.2");
+    assert_eq!(Registry::load(&file).unwrap().find("shop").unwrap().version, "8.5");
     assert!(matches!(refused, Err(Error::UnsupportedVersion { .. })));
 }
 

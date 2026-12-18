@@ -103,7 +103,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        php: ['8.2', '8.3', '8.4', '8.5']
+        # FrankenPHP links on Windows only against the VS17 builds of PHP 8.4 and later.
+        php: ['8.4', '8.5']
     env:
       # On Windows, FrankenPHP links the official thread-safe PHP build: the runtime is a zip of
       # frankenphp.exe, php.exe, their DLLs and a php.ini that loads the extensions an Orbel API needs.
@@ -165,6 +166,21 @@ jobs:
           $members = & $llvmAr t $embed | Where-Object { $_ -match '\\sapi\\cli\\.*\.obj$' }
           if ($members) { & $llvmAr d $embed @members }
 
+      # Rebuilt PHP packs already define the TLS cache pointer in php_embed.obj, which FrankenPHP defines too:
+      # keep only the pack's definition when it has one, or lld-link stops on a duplicate symbol.
+      - name: Keep one definition of the TSRM cache
+        run: |
+          $nm = "C:\Program Files\LLVM\bin\llvm-nm.exe"
+          if (-not (Test-Path $nm)) { $nm = "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Tools\Llvm\bin\llvm-nm.exe" }
+          $defined = & $nm --defined-only "$env:ASSET\php8embed.lib" 2>$null | Select-String -Pattern '\s_tsrm_ls_cache$'
+          if ($defined) {
+            $source = "frankenphp\frankenphp.c"
+            (Get-Content $source) -replace '^TSRMLS_MAIN_CACHE_DEFINE\(\)$', '' | Set-Content $source
+            Write-Host "php8embed.lib defines _tsrm_ls_cache: FrankenPHP's definition removed"
+          }
+          # llvm-nm may complain about members it cannot read; its exit code says nothing about this check.
+          $global:LASTEXITCODE = 0
+
       - name: Build FrankenPHP
         working-directory: frankenphp\caddy\frankenphp
         run: |
@@ -184,7 +200,9 @@ jobs:
       - name: Write php.ini
         run: |
           $extensions = 'bz2', 'curl', 'fileinfo', 'intl', 'mbstring', 'openssl', 'pdo_mysql', 'pdo_pgsql', 'pdo_sqlite', 'sodium', 'sqlite3', 'zip'
-          $ini = @('extension_dir = "${PHPRC}\ext"') + ($extensions | ForEach-Object { "extension = $_" }) + @('zend_extension = opcache')
+          $ini = @('extension_dir = "${PHPRC}\ext"') + ($extensions | ForEach-Object { "extension = $_" })
+          # PHP 8.5 builds OPcache in; earlier versions load it as a Zend extension.
+          if (Test-Path "$env:ASSET\ext\php_opcache.dll") { $ini += 'zend_extension = opcache' }
           $ini | Set-Content "$env:ASSET\php.ini" -Encoding ascii
 
       - name: Check the runtime runs the requested PHP version

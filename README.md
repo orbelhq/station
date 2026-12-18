@@ -22,7 +22,7 @@ browser. There is nothing else to install: no PHP, no Composer, no Docker.
 
 ## How It Works
 
-- Each project runs on PHP 8.2, 8.3, 8.4 or 8.5. The first start on a version downloads its runtime:
+- Each project runs on PHP 8.2, 8.3, 8.4 or 8.5 (8.4 or 8.5 on Windows). The first start on a version downloads its runtime:
   [FrankenPHP](https://frankenphp.dev), which is both the web server and the PHP command line (a static
   binary on macOS and Linux, `frankenphp.exe` with the official PHP build on Windows). Composer
   is downloaded once for all versions.
