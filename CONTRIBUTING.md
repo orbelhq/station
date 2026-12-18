@@ -1,6 +1,7 @@
 # Contributing to Orbel Station
 
 Thank you for helping. Work on your own fork, one branch per change, from the default branch `0.x`.
+[AGENTS.md](AGENTS.md) shows where each part of the app lives and how to extend it.
 
 ```bash
 git clone https://github.com/<you>/station.git && cd station
