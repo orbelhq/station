@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 
-use crate::{Domains, Engine, Home, Project, Registry, Result, Runtime, Server, DEFAULT_PHP};
+use crate::{Domains, Engine, Home, Project, Registry, Result, Runtime, Server, PHP};
 
 /// A project as the app shows it.
 #[derive(Debug, Clone, Serialize)]
@@ -29,7 +29,7 @@ pub struct Station {
 impl Station {
     pub fn open(home: &Home) -> Result<Self> {
         let domains = Domains::new(home.domains());
-        let frankenphp = Runtime::new(home.runtimes(), DEFAULT_PHP).frankenphp();
+        let frankenphp = Runtime::new(home.runtimes(), PHP.default_version).frankenphp();
         // A proxy that cannot start leaves the projects reachable on their ports.
         let proxy = domains.is_enabled().then(|| domains.proxy(&frankenphp).ok()).flatten();
 
@@ -104,7 +104,7 @@ impl Station {
     fn restart_proxy(&mut self) -> Result<()> {
         // The previous proxy must free port 443 before the next one starts.
         self.proxy = None;
-        let frankenphp = Runtime::new(&self.runtimes, DEFAULT_PHP).frankenphp();
+        let frankenphp = Runtime::new(&self.runtimes, PHP.default_version).frankenphp();
         self.proxy = Some(self.domains.proxy(&frankenphp)?);
 
         Ok(())
@@ -119,15 +119,15 @@ impl Station {
         }
 
         // A server that stopped by itself stays until then, so that its logs show why.
-        let server = Server::start(&Runtime::new(&self.runtimes, &project.php), project)?;
+        let server = Server::start(&Runtime::new(&self.runtimes, &project.version), project)?;
         self.servers.insert(name.to_owned(), server);
 
         Ok(())
     }
 
-    /// Changes the project's PHP version; a running server stops, since it runs the previous version.
-    pub fn set_php(&mut self, name: &str, php: &str) -> Result<()> {
-        self.registry.set_php(name, php)?;
+    /// Changes the project's language version; a running server stops, since it runs the previous version.
+    pub fn set_version(&mut self, name: &str, version: &str) -> Result<()> {
+        self.registry.set_version(name, version)?;
         self.stop(name);
 
         Ok(())

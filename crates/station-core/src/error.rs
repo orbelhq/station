@@ -12,14 +12,18 @@ pub enum Error {
     #[error("the download of {url} failed: {reason}")]
     Download { url: String, reason: String },
 
-    #[error("{} is not an Orbel project: its composer.json does not require orbel/framework", .0.display())]
+    #[error("{} is not an Orbel project: no manifest in it names the Orbel framework", .0.display())]
     NotAnOrbelProject(PathBuf),
 
     #[error("no project is named {0}")]
     UnknownProject(String),
 
-    #[error("PHP {0} is not available: choose 8.2, 8.3, 8.4 or 8.5")]
-    UnsupportedPhp(String),
+    #[error("{language} {version} is not available: choose {available}")]
+    UnsupportedVersion {
+        language: &'static str,
+        version: String,
+        available: String,
+    },
 
     #[error("{0} has no compose.yaml: run ./orbel capsule:install in the project first")]
     NoCompose(String),

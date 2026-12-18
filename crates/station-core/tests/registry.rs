@@ -77,18 +77,18 @@ fn it_saves_the_projects_between_runs() {
 }
 
 #[test]
-fn it_changes_the_php_version_of_a_project() {
+fn it_changes_the_version_of_a_project() {
     let dir = TempDir::new().unwrap();
     let file = dir.path().join("projects.json");
     let mut registry = Registry::load(&file).unwrap();
     let shop = registry.add(&orbel_project(dir.path(), "shop")).unwrap();
 
-    registry.set_php("shop", "8.2").unwrap();
-    let refused = registry.set_php("shop", "7.4");
+    registry.set_version("shop", "8.2").unwrap();
+    let refused = registry.set_version("shop", "7.4");
 
-    assert_eq!(shop.php, "8.4");
-    assert_eq!(Registry::load(&file).unwrap().find("shop").unwrap().php, "8.2");
-    assert!(matches!(refused, Err(Error::UnsupportedPhp(_))));
+    assert_eq!((shop.language.as_str(), shop.version.as_str()), ("php", "8.4"));
+    assert_eq!(Registry::load(&file).unwrap().find("shop").unwrap().version, "8.2");
+    assert!(matches!(refused, Err(Error::UnsupportedVersion { .. })));
 }
 
 #[test]
@@ -101,7 +101,10 @@ fn it_reads_a_projects_file_written_before_php_versions() {
 
     let shop = registry.find("shop").unwrap();
 
-    assert_eq!((shop.php.as_str(), shop.engine), ("8.4", Engine::Native));
+    assert_eq!(
+        (shop.language.as_str(), shop.version.as_str(), shop.engine),
+        ("php", "8.4", Engine::Native)
+    );
 }
 
 #[test]
@@ -121,4 +124,20 @@ fn it_runs_a_project_in_capsule_only_with_a_compose_file() {
         Registry::load(&file).unwrap().find("shop").unwrap().engine,
         Engine::Capsule
     );
+}
+
+#[test]
+fn it_reads_the_php_version_saved_before_other_languages() {
+    let dir = TempDir::new().unwrap();
+    let file = dir.path().join("projects.json");
+    std::fs::write(
+        &file,
+        r#"[{"name": "shop", "path": "/srv/shop", "port": 8000, "php": "8.2"}]"#,
+    )
+    .unwrap();
+
+    let registry = Registry::load(&file).unwrap();
+    let shop = registry.find("shop").unwrap();
+
+    assert_eq!((shop.language().name, shop.version.as_str()), ("php", "8.2"));
 }

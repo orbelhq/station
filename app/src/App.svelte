@@ -11,11 +11,14 @@
   let busy = $state(false);
   let error = $state("");
   let newName = $state("");
-  let versions = $state<string[]>([]);
-  let newPhp = $state("8.4");
+  let languages = $state<api.Language[]>([]);
+  let newVersion = $state("");
   let update = $state("");
   let domains = $state(true);
 
+  // New projects are PHP projects until another language has its skeleton.
+  const php = $derived(languages.find((language) => language.name === "php"));
+  const language = (project: api.Project) => languages.find((known) => known.name === project.language);
   const current = $derived(list.find((project) => project.name === selected) ?? list[0]);
 
   async function attempt(task: () => Promise<unknown>) {
@@ -50,14 +53,17 @@
     const folder = await pickFolder({ directory: true, title: "Create the project in" });
 
     if (folder !== null && newName !== "") {
-      await attempt(() => api.createProject(folder, newName, newPhp));
+      await attempt(() => api.createProject(folder, newName, newVersion));
       selected = newName;
       newName = "";
     }
   }
 
   onMount(() => {
-    api.phpVersions().then((list) => (versions = list));
+    api.languages().then((list) => {
+      languages = list;
+      newVersion = list.find((known) => known.name === "php")?.default_version ?? "";
+    });
     api.onUpdateReady((version) => (update = version));
     refresh();
     const timer = setInterval(refresh, 1000);
@@ -84,9 +90,9 @@
 
     <form onsubmit={(event) => { event.preventDefault(); create(); }}>
       <input placeholder="new-api" bind:value={newName} pattern="[a-z0-9-]+" />
-      <select bind:value={newPhp} aria-label="PHP version of the new project">
-        {#each versions as version (version)}
-          <option value={version}>PHP {version}</option>
+      <select bind:value={newVersion} aria-label="Version of the new project">
+        {#each php?.versions ?? [] as version (version)}
+          <option value={version}>{php?.label} {version}</option>
         {/each}
       </select>
       <button class="primary" disabled={busy || newName === ""}>New project</button>
@@ -123,13 +129,13 @@
         </div>
         <div class="actions">
           <select
-            value={current.php}
+            value={current.version}
             disabled={busy}
-            aria-label="PHP version"
-            onchange={(event) => attempt(() => api.setPhp(current.name, event.currentTarget.value))}
+            aria-label="Version"
+            onchange={(event) => attempt(() => api.setVersion(current.name, event.currentTarget.value))}
           >
-            {#each versions as version (version)}
-              <option value={version}>PHP {version}</option>
+            {#each language(current)?.versions ?? [] as version (version)}
+              <option value={version}>{language(current)?.label} {version}</option>
             {/each}
           </select>
           {#if current.has_compose || current.engine === "capsule"}

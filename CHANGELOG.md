@@ -8,6 +8,8 @@ All notable changes to Orbel Station are documented here. The format follows
 
 ### Added
 
+- Languages: projects record their language and version (`language`, `version` in `projects.json`; older files
+  with `php` still load), and every language is one entry in a `LANGUAGES` table, ready for Go and Rust.
 - Local domains: **Use .test domains** serves each project on `https://<name>.test` through one FrankenPHP proxy
   on port 443, with a local certificate authority trusted by the system, after a single administrator prompt.
 - `Runtimes` workflow: Windows x86_64 runtimes for PHP 8.2 to 8.5, `frankenphp.exe` built against the official

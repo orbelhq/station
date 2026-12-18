@@ -7,7 +7,8 @@ fn project(name: &str, port: u16) -> Project {
         name: name.to_owned(),
         path: PathBuf::from("/srv").join(name),
         port,
-        php: "8.4".to_owned(),
+        language: "php".to_owned(),
+        version: "8.4".to_owned(),
         engine: Engine::Native,
     }
 }

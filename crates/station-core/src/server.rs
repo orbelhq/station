@@ -124,7 +124,7 @@ fn compose_up(project: &Project) -> Command {
     command
         .args(["compose", "up", "--build"])
         .env("APP_PORT", project.port.to_string())
-        .env("PHP_VERSION", &project.php);
+        .env("PHP_VERSION", &project.version);
 
     command
 }

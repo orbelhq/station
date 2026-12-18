@@ -4,7 +4,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::{MutexGuard, PoisonError};
 
-use station_core::{Engine, Project, ProjectState, Runtime, Station, DEFAULT_PHP, PHP_VERSIONS};
+use station_core::{Engine, Language, Project, ProjectState, Runtime, Station, LANGUAGES, PHP};
 use tauri::{AppHandle, State};
 
 use crate::App;
@@ -17,8 +17,8 @@ fn station(app: &App) -> MutexGuard<'_, Station> {
 }
 
 #[tauri::command]
-pub fn php_versions() -> Vec<&'static str> {
-    PHP_VERSIONS.to_vec()
+pub fn languages() -> &'static [Language] {
+    LANGUAGES
 }
 
 #[tauri::command]
@@ -31,17 +31,18 @@ pub fn add_project(app: State<'_, App>, path: PathBuf) -> Answer<Project> {
     station(&app).add(&path).map_err(|error| error.to_string())
 }
 
-/// Downloads the runtime if needed, creates the project from `orbel/php` with that PHP version, then adds it.
+/// Downloads the runtime if needed, creates a PHP project from `orbel/php` with that version, then adds it.
+/// Other languages create their projects here once their skeleton is published.
 #[tauri::command(async)]
-pub fn create_project(app: State<'_, App>, folder: PathBuf, name: String, php: String) -> Answer<Project> {
+pub fn create_project(app: State<'_, App>, folder: PathBuf, name: String, version: String) -> Answer<Project> {
     let create = || {
-        let runtime = Runtime::new(&app.runtimes, &php);
+        let runtime = Runtime::new(&app.runtimes, &version);
         runtime.install()?;
         runtime.composer_run(&folder, &["create-project", "orbel/php", &name])?;
 
         let mut station = station(&app);
         let project = station.add(&folder.join(&name))?;
-        station.set_php(&project.name, &php)?;
+        station.set_version(&project.name, &version)?;
 
         station.project(&project.name)
     };
@@ -60,7 +61,7 @@ pub fn remove_project(app: State<'_, App>, name: &str) -> Answer<()> {
 pub fn start_project(app: State<'_, App>, name: String) -> Answer<()> {
     let start = || {
         let project = station(&app).project(&name)?;
-        let runtime = Runtime::new(&app.runtimes, &project.php);
+        let runtime = Runtime::new(&app.runtimes, &project.version);
 
         if project.engine == Engine::Native || !project.has_dependencies() {
             runtime.install()?;
@@ -77,8 +78,10 @@ pub fn start_project(app: State<'_, App>, name: String) -> Answer<()> {
 }
 
 #[tauri::command]
-pub fn set_php(app: State<'_, App>, name: &str, php: &str) -> Answer<()> {
-    station(&app).set_php(name, php).map_err(|error| error.to_string())
+pub fn set_version(app: State<'_, App>, name: &str, version: &str) -> Answer<()> {
+    station(&app)
+        .set_version(name, version)
+        .map_err(|error| error.to_string())
 }
 
 #[tauri::command]
@@ -107,7 +110,7 @@ pub fn domains_enabled(app: State<'_, App>) -> bool {
 #[tauri::command(async)]
 pub fn enable_domains(app: State<'_, App>) -> Answer<()> {
     let enable = || {
-        let runtime = Runtime::new(&app.runtimes, DEFAULT_PHP);
+        let runtime = Runtime::new(&app.runtimes, PHP.default_version);
         runtime.install()?;
 
         station(&app).enable_domains(&runtime.frankenphp())
