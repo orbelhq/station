@@ -27,14 +27,30 @@ browser. There is nothing else to install: no PHP, no Composer, no Docker.
   is downloaded once for all versions.
 - Each project runs in FrankenPHP worker mode on its own port, from `http://localhost:8000` up, and
   restarts its workers when a PHP file changes.
+- With **Use .test domains**, each project also answers on `https://<name>.test`: one FrankenPHP proxy on
+  port 443 forwards each domain to its project's port, with certificates from a local authority that the
+  system trusts. See [Local Domains](#local-domains).
 - Everything lives in `~/.orbel/station`: one runtime per PHP version in `runtimes/`, the list of projects in
-  `projects.json`. Nothing is written in your projects except their `vendor/` folder.
+  `projects.json`, the proxy and its authority in `domains/`. Nothing is written in your projects except their `vendor/` folder.
 
 ## PHP Runtimes
 
 The [`Runtimes` workflow](.github/workflows/runtimes.yml) builds one static FrankenPHP binary per PHP
 version (8.2 to 8.5) and system, with the extensions an Orbel API needs, and attaches them to the
 `runtimes-v1` release. A maintainer runs it by hand from the Actions tab when FrankenPHP or PHP ships a fix.
+
+## Local Domains
+
+**Use .test domains** asks once for the administrator password, for three things only:
+
+- trusting the local certificate authority (`domains/authority.crt`, created on your machine; its key never
+  leaves it), in the macOS keychain or the Linux certificate store;
+- adding the projects' domains to `/etc/hosts`, between `# Orbel Station: begin` and `# Orbel Station: end`;
+  nothing else in the file changes;
+- on Linux, letting the proxy listen on port 443 (`setcap cap_net_bind_service`).
+
+A project added later asks again, to write its domain to `/etc/hosts`. On Linux, Chrome trusts the authority
+when `certutil` is installed (`libnss3-tools`); Firefox may ask to accept it once.
 
 ## Using the App
 
@@ -43,6 +59,7 @@ version (8.2 to 8.5) and system, with the extensions an Orbel API needs, and att
 | **New project** | Type a name, choose the PHP version, pick a folder: the app creates the project from `orbel/php`. |
 | **PHP version** | Switches a project to another PHP version; a running project stops and starts again on Start. |
 | **Engine** | Shown when the project has a Capsule `compose.yaml`: **Native** runs the app's PHP runtime, **Docker (Capsule)** runs `docker compose up` with the project's port and PHP version. Docker must be installed. |
+| **Use .test domains** | Serves every project on `https://<name>.test` as well as its port. |
 | **Open a folder** | Adds an existing project: its `composer.json` must require `orbel/framework`. |
 | **Start** | Installs the dependencies if `vendor/` is missing, then starts the server. |
 | **Stop** | Stops the server. |

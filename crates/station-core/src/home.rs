@@ -25,6 +25,12 @@ impl Home {
         self.root.join("runtimes")
     }
 
+    /// The proxy, its certificate authority and its configuration for the `.test` domains.
+    #[must_use]
+    pub fn domains(&self) -> PathBuf {
+        self.root.join("domains")
+    }
+
     #[must_use]
     pub fn projects_file(&self) -> PathBuf {
         self.root.join("projects.json")

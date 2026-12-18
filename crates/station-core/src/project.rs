@@ -35,6 +35,19 @@ impl Project {
         format!("http://localhost:{}", self.port)
     }
 
+    /// The local domain: the name in lowercase letters, digits and dashes, then `.test`.
+    #[must_use]
+    pub fn domain(&self) -> String {
+        let label: String = self
+            .name
+            .to_lowercase()
+            .chars()
+            .map(|char| if char.is_ascii_alphanumeric() { char } else { '-' })
+            .collect();
+
+        format!("{}.test", label.trim_matches('-'))
+    }
+
     #[must_use]
     pub fn has_dependencies(&self) -> bool {
         self.path.join("vendor").join("autoload.php").is_file()

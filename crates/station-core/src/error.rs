@@ -27,6 +27,12 @@ pub enum Error {
     #[error("Docker is not installed: install it to run this project with Capsule")]
     NoDocker,
 
+    #[error("the local certificate authority could not be created: {0}")]
+    Certificate(String),
+
+    #[error("the administrator step did not finish: {0}")]
+    Admin(String),
+
     #[error("Orbel Station does not run on this system yet")]
     UnsupportedPlatform,
 

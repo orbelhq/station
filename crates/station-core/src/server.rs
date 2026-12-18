@@ -36,6 +36,16 @@ impl Server {
         })
     }
 
+    /// The proxy of the `.test` domains: FrankenPHP with the given Caddyfile.
+    pub fn proxy(frankenphp: &Path, caddyfile: &Path) -> Result<Self> {
+        let mut command = Command::new(frankenphp);
+        command
+            .args(["run", "--adapter", "caddyfile", "--config"])
+            .arg(caddyfile);
+
+        Self::spawn(command, None)
+    }
+
     fn spawn(mut command: Command, compose: Option<PathBuf>) -> Result<Self> {
         let mut child = command
             .stdin(Stdio::null())
