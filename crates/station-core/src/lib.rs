@@ -1,0 +1,20 @@
+//! The engine of Orbel Station: it downloads the PHP runtime, remembers the projects and runs their servers.
+//!
+//! The desktop app is a thin layer over this crate, so everything here works and is tested without a window.
+
+mod error;
+mod home;
+mod logs;
+mod project;
+mod registry;
+mod runtime;
+mod server;
+mod station;
+
+pub use error::{Error, Result};
+pub use home::Home;
+pub use project::Project;
+pub use registry::Registry;
+pub use runtime::Runtime;
+pub use server::Server;
+pub use station::{ProjectState, Station};

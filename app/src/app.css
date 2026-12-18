@@ -1,0 +1,67 @@
+/* Orbel design system: ink on cream, one orange accent, teal for success. No shadow, no gradient. */
+:root {
+  --ink: #11131a;
+  --cream: #f6f3ec;
+  --line: #ddd8cc;
+  --quiet: #5f6270;
+  --flare: #f2561c;
+  --flare-text: #b8400f;
+  --ion: #0f7a6e;
+  --panel: #ffffff;
+  color-scheme: light dark;
+  font-family: "Sora", system-ui, sans-serif;
+  font-size: 14px;
+  color: var(--ink);
+  background: var(--cream);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ink: #f6f3ec;
+    --cream: #11131a;
+    --line: #2a2d38;
+    --quiet: #9a9cab;
+    --flare-text: #ff7a45;
+    --ion: #3cc7b5;
+    --panel: #181b24;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+}
+
+button {
+  font: inherit;
+  font-weight: 600;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 7px 14px;
+  background: var(--panel);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+button.primary {
+  background: var(--flare);
+  border-color: var(--flare);
+  color: #11131a;
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+input {
+  font: inherit;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 7px 10px;
+  background: var(--panel);
+  color: var(--ink);
+}

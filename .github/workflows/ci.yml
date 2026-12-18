@@ -1,0 +1,60 @@
+name: CI
+
+on:
+  push:
+    branches: [main, '[0-9]+.x']
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Check (${{ matrix.system }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - system: Linux
+            runner: ubuntu-24.04
+          - system: macOS
+            runner: macos-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: System libraries of the window
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - uses: Swatinem/rust-cache@v2
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - name: Install the interface dependencies
+        run: npm --prefix app ci
+
+      - name: Check
+        run: cargo xtask check
+
+  single-commit:
+    name: Single commit
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: The pull request holds exactly one commit
+        run: |
+          if [ "${{ github.event.pull_request.commits }}" -ne 1 ]; then
+            echo "::error::Squash this pull request into one commit (it has ${{ github.event.pull_request.commits }})."
+            exit 1
+          fi

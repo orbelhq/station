@@ -1,0 +1,2 @@
+doc-valid-idents = ["FrankenPHP", ".."]
+allow-unwrap-in-tests = true
