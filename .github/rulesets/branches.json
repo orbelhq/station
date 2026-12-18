@@ -57,6 +57,10 @@
             "integration_id": 15368
           },
           {
+            "context": "Check (Windows)",
+            "integration_id": 15368
+          },
+          {
             "context": "Single commit",
             "integration_id": 15368
           }
