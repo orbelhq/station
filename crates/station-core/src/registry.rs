@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 
 use crate::project::ensure_orbel_project;
-use crate::{Error, Project, Result};
+use crate::{Error, Project, Result, DEFAULT_PHP, PHP_VERSIONS};
 
 /// The first port given to a project; each new project takes the next free one.
 const FIRST_PORT: u16 = 8000;
@@ -50,12 +50,29 @@ impl Registry {
         let project = Project {
             name: self.free_name(&path),
             port: self.free_port(),
+            php: DEFAULT_PHP.to_owned(),
             path,
         };
         self.projects.push(project.clone());
         self.save()?;
 
         Ok(project)
+    }
+
+    /// Changes the PHP version a project runs on; it must be one of [`PHP_VERSIONS`].
+    pub fn set_php(&mut self, name: &str, php: &str) -> Result<()> {
+        if !PHP_VERSIONS.contains(&php) {
+            return Err(Error::UnsupportedPhp(php.to_owned()));
+        }
+
+        let project = self
+            .projects
+            .iter_mut()
+            .find(|project| project.name == name)
+            .ok_or_else(|| Error::UnknownProject(name.to_owned()))?;
+        php.clone_into(&mut project.php);
+
+        self.save()
     }
 
     /// Forgets a project; its folder stays on disk.

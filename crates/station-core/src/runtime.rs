@@ -7,27 +7,40 @@ use ureq::tls::{RootCerts, TlsConfig};
 
 use crate::{Error, Result};
 
-const FRANKENPHP_RELEASES: &str = "https://github.com/php/frankenphp/releases/latest/download";
+/// The release of this repository that holds one FrankenPHP binary per PHP version and system.
+const RUNTIMES_URL: &str = "https://github.com/orbelhq/station/releases/download/runtimes-v1";
 const COMPOSER_URL: &str = "https://github.com/composer/composer/releases/latest/download/composer.phar";
+
+/// The PHP versions a project can run on, oldest first.
+pub const PHP_VERSIONS: [&str; 4] = ["8.2", "8.3", "8.4", "8.5"];
+
+/// The version given to a new project.
+pub const DEFAULT_PHP: &str = "8.4";
 
 /// A `php` command for Composer scripts and project tools: FrankenPHP's own PHP CLI.
 const PHP_SHIM: &str = "#!/bin/sh\nexec \"$(dirname \"$0\")/frankenphp\" php-cli \"$@\"\n";
 
-/// The PHP runtime: a static FrankenPHP binary, which is both the server and the PHP CLI, plus Composer.
+/// One PHP version's runtime: a static FrankenPHP binary, which is both the server and the PHP CLI,
+/// plus Composer, shared by every version.
 #[derive(Debug, Clone)]
 pub struct Runtime {
-    dir: PathBuf,
+    root: PathBuf,
+    php: String,
 }
 
 impl Runtime {
+    /// The runtime of `php` (one of [`PHP_VERSIONS`]) under the `root` folder of every runtime.
     #[must_use]
-    pub fn new(dir: impl Into<PathBuf>) -> Self {
-        Self { dir: dir.into() }
+    pub fn new(root: impl Into<PathBuf>, php: &str) -> Self {
+        Self {
+            root: root.into(),
+            php: php.to_owned(),
+        }
     }
 
     #[must_use]
     pub fn frankenphp(&self) -> PathBuf {
-        self.dir.join("frankenphp")
+        self.dir().join("frankenphp")
     }
 
     #[must_use]
@@ -37,18 +50,22 @@ impl Runtime {
             .all(|file| file.is_file())
     }
 
-    /// Downloads FrankenPHP and Composer when they are missing.
+    /// Downloads this version's FrankenPHP and Composer when they are missing.
     pub fn install(&self) -> Result<()> {
-        if self.is_installed() {
-            return Ok(());
+        if !self.frankenphp().is_file() {
+            let asset = asset_name(std::env::consts::OS, std::env::consts::ARCH, &self.php)
+                .ok_or(Error::UnsupportedPlatform)?;
+            std::fs::create_dir_all(self.dir())?;
+            download(&format!("{RUNTIMES_URL}/{asset}"), &self.frankenphp())?;
+            make_executable(&self.frankenphp())?;
         }
 
-        let asset = asset_name(std::env::consts::OS, std::env::consts::ARCH).ok_or(Error::UnsupportedPlatform)?;
-        std::fs::create_dir_all(&self.dir)?;
-        download(&format!("{FRANKENPHP_RELEASES}/{asset}"), &self.frankenphp())?;
-        make_executable(&self.frankenphp())?;
         std::fs::write(self.php(), PHP_SHIM)?;
         make_executable(&self.php())?;
+
+        if self.composer().is_file() {
+            return Ok(());
+        }
 
         download(COMPOSER_URL, &self.composer())
     }
@@ -75,33 +92,39 @@ impl Runtime {
         })
     }
 
+    fn dir(&self) -> PathBuf {
+        self.root.join(format!("php{}", self.php))
+    }
+
     fn composer(&self) -> PathBuf {
-        self.dir.join("composer.phar")
+        self.root.join("composer.phar")
     }
 
     fn php(&self) -> PathBuf {
-        self.dir.join("php")
+        self.dir().join("php")
     }
 
     /// The system `PATH` with the runtime folder first, so that `php` names the runtime's PHP.
     fn path_with_php(&self) -> OsString {
         let system = std::env::var_os("PATH").unwrap_or_default();
-        let folders = std::iter::once(self.dir.clone()).chain(std::env::split_paths(&system));
+        let folders = std::iter::once(self.dir()).chain(std::env::split_paths(&system));
 
         std::env::join_paths(folders).unwrap_or(system)
     }
 }
 
-/// The name of the FrankenPHP release asset for a system, as `std::env::consts` spells it.
+/// The release asset of a PHP version for a system, as `std::env::consts` spells it.
 #[must_use]
-pub fn asset_name(os: &str, arch: &str) -> Option<&'static str> {
-    match (os, arch) {
-        ("linux", "x86_64") => Some("frankenphp-linux-x86_64"),
-        ("linux", "aarch64") => Some("frankenphp-linux-aarch64"),
-        ("macos", "x86_64") => Some("frankenphp-mac-x86_64"),
-        ("macos", "aarch64") => Some("frankenphp-mac-arm64"),
-        _ => None,
-    }
+pub fn asset_name(os: &str, arch: &str, php: &str) -> Option<String> {
+    let system = match (os, arch) {
+        ("linux", "x86_64") => "linux-x86_64",
+        ("linux", "aarch64") => "linux-aarch64",
+        ("macos", "x86_64") => "mac-x86_64",
+        ("macos", "aarch64") => "mac-arm64",
+        _ => return None,
+    };
+
+    Some(format!("frankenphp-php{php}-{system}"))
 }
 
 /// Streams `url` into a temporary file next to `target`, then moves it in place.
@@ -144,8 +167,16 @@ mod tests {
 
     #[test]
     fn it_names_the_release_asset_of_each_supported_system() {
-        assert_eq!(asset_name("macos", "aarch64"), Some("frankenphp-mac-arm64"));
-        assert_eq!(asset_name("linux", "x86_64"), Some("frankenphp-linux-x86_64"));
-        assert_eq!(asset_name("windows", "x86_64"), None);
+        let asset = |os, arch| asset_name(os, arch, "8.3");
+
+        assert_eq!(
+            asset("macos", "aarch64").as_deref(),
+            Some("frankenphp-php8.3-mac-arm64")
+        );
+        assert_eq!(
+            asset("linux", "x86_64").as_deref(),
+            Some("frankenphp-php8.3-linux-x86_64")
+        );
+        assert_eq!(asset("windows", "x86_64"), None);
     }
 }

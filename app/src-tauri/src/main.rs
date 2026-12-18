@@ -1,17 +1,20 @@
-//! The desktop app: a window over `station-core`. It holds no logic of its own beyond turning errors into text.
+//! The desktop app: a window and a tray icon over `station-core`. It holds no logic of its own beyond
+//! turning errors into text.
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod commands;
+mod tray;
 
+use std::path::PathBuf;
 use std::sync::Mutex;
 
-use station_core::{Home, Runtime, Station};
-use tauri::{Manager, RunEvent};
+use station_core::{Home, Station};
+use tauri::{Manager, RunEvent, WindowEvent};
 
-/// What every command can reach: the runtime for slow work, the station behind a lock for quick work.
+/// What every command can reach: the runtimes folder for slow work, the station behind a lock for quick work.
 pub struct App {
-    runtime: Runtime,
+    runtimes: PathBuf,
     station: Mutex<Station>,
 }
 
@@ -25,7 +28,7 @@ fn main() {
 fn run() -> Result<(), Box<dyn std::error::Error>> {
     let home = Home::user().ok_or("the system names no home folder")?;
     let app = App {
-        runtime: Runtime::new(home.runtimes()),
+        runtimes: home.runtimes(),
         station: Mutex::new(Station::open(&home)?),
     };
 
@@ -33,11 +36,21 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .manage(app)
+        .setup(|app| Ok(tray::build(app.handle())?))
+        .on_window_event(|window, event| {
+            // Closing the window keeps the servers running: the tray icon brings it back or quits.
+            if let WindowEvent::CloseRequested { api, .. } = event {
+                api.prevent_close();
+                let _ = window.hide();
+            }
+        })
         .invoke_handler(tauri::generate_handler![
+            commands::php_versions,
             commands::projects,
             commands::add_project,
             commands::create_project,
             commands::remove_project,
+            commands::set_php,
             commands::start_project,
             commands::stop_project,
             commands::logs,
