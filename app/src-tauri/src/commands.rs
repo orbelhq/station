@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{MutexGuard, PoisonError};
 
 use station_core::{Project, ProjectState, Runtime, Station, PHP_VERSIONS};
-use tauri::State;
+use tauri::{AppHandle, State};
 
 use crate::App;
 
@@ -85,6 +85,12 @@ pub fn stop_project(app: State<'_, App>, name: &str) {
 #[tauri::command]
 pub fn logs(app: State<'_, App>, name: &str) -> Vec<String> {
     station(&app).logs(name)
+}
+
+/// Restarts the app on the version the updater installed; the exit stops every server first.
+#[tauri::command]
+pub fn restart(handle: AppHandle) {
+    handle.restart();
 }
 
 pub fn stop_all(app: &App) {

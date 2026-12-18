@@ -8,6 +8,9 @@ All notable changes to Orbel Station are documented here. The format follows
 
 ### Added
 
+- Automatic updates: at startup the app installs a newer published version in the background and offers to restart.
+- `Release` workflow: a `vX.Y.Z` tag builds the macOS (Apple silicon, Intel) and Linux (AppImage, .deb) installers
+  and the signed update files into a draft release; macOS builds are signed and notarized once the Apple secrets exist.
 - PHP version per project: 8.2, 8.3, 8.4 or 8.5, chosen when the project is created and changed at any time;
   each version's runtime downloads on first use into `~/.orbel/station/runtimes/php<version>`.
 - Menu bar icon: open the window, stop every project or quit. Closing the window keeps the projects running.

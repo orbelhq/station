@@ -5,6 +5,7 @@
 
 mod commands;
 mod tray;
+mod updates;
 
 use std::path::PathBuf;
 use std::sync::Mutex;
@@ -35,8 +36,14 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(app)
-        .setup(|app| Ok(tray::build(app.handle())?))
+        .setup(|app| {
+            tray::build(app.handle())?;
+            updates::check(app.handle().clone());
+
+            Ok(())
+        })
         .on_window_event(|window, event| {
             // Closing the window keeps the servers running: the tray icon brings it back or quits.
             if let WindowEvent::CloseRequested { api, .. } = event {
@@ -54,6 +61,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             commands::start_project,
             commands::stop_project,
             commands::logs,
+            commands::restart,
         ])
         .build(tauri::generate_context!())?
         .run(|handle, event| {
