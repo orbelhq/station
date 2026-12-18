@@ -21,6 +21,12 @@ pub enum Error {
     #[error("PHP {0} is not available: choose 8.2, 8.3, 8.4 or 8.5")]
     UnsupportedPhp(String),
 
+    #[error("{0} has no compose.yaml: run ./orbel capsule:install in the project first")]
+    NoCompose(String),
+
+    #[error("Docker is not installed: install it to run this project with Capsule")]
+    NoDocker,
+
     #[error("Orbel Station does not run on this system yet")]
     UnsupportedPlatform,
 

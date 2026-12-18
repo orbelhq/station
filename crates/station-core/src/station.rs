@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 
-use crate::{Home, Project, Registry, Result, Runtime, Server};
+use crate::{Engine, Home, Project, Registry, Result, Runtime, Server};
 
 /// A project as the app shows it.
 #[derive(Debug, Clone, Serialize)]
@@ -12,6 +12,8 @@ pub struct ProjectState {
     pub project: Project,
     pub url: String,
     pub running: bool,
+    /// Whether the project can run in Docker: Capsule wrote its `compose.yaml`.
+    pub has_compose: bool,
 }
 
 /// The projects and the servers that run them. Slow work (downloads, Composer) happens outside, with `Runtime`.
@@ -32,15 +34,14 @@ impl Station {
     }
 
     pub fn projects(&mut self) -> Vec<ProjectState> {
-        self.servers.retain(|_, server| server.is_running());
-
         self.registry
             .projects()
             .iter()
             .map(|project| ProjectState {
                 project: project.clone(),
                 url: project.url(),
-                running: self.servers.contains_key(&project.name),
+                running: self.servers.get_mut(&project.name).is_some_and(Server::is_running),
+                has_compose: project.has_compose(),
             })
             .collect()
     }
@@ -63,10 +64,13 @@ impl Station {
     pub fn start(&mut self, name: &str) -> Result<()> {
         let project = self.registry.find(name)?;
 
-        if !self.servers.contains_key(name) {
-            let server = Server::start(&Runtime::new(&self.runtimes, &project.php), project)?;
-            self.servers.insert(name.to_owned(), server);
+        if self.servers.get_mut(name).is_some_and(Server::is_running) {
+            return Ok(());
         }
+
+        // A server that stopped by itself stays until then, so that its logs show why.
+        let server = Server::start(&Runtime::new(&self.runtimes, &project.php), project)?;
+        self.servers.insert(name.to_owned(), server);
 
         Ok(())
     }
@@ -74,6 +78,14 @@ impl Station {
     /// Changes the project's PHP version; a running server stops, since it runs the previous version.
     pub fn set_php(&mut self, name: &str, php: &str) -> Result<()> {
         self.registry.set_php(name, php)?;
+        self.stop(name);
+
+        Ok(())
+    }
+
+    /// Changes what runs the project; a running server stops, since the other engine must start it.
+    pub fn set_engine(&mut self, name: &str, engine: Engine) -> Result<()> {
+        self.registry.set_engine(name, engine)?;
         self.stop(name);
 
         Ok(())

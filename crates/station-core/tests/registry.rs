@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use station_core::{Error, Registry};
+use station_core::{Engine, Error, Registry};
 use tempfile::TempDir;
 
 fn orbel_project(root: &Path, name: &str) -> PathBuf {
@@ -99,5 +99,26 @@ fn it_reads_a_projects_file_written_before_php_versions() {
 
     let registry = Registry::load(&file).unwrap();
 
-    assert_eq!(registry.find("shop").unwrap().php, "8.4");
+    let shop = registry.find("shop").unwrap();
+
+    assert_eq!((shop.php.as_str(), shop.engine), ("8.4", Engine::Native));
+}
+
+#[test]
+fn it_runs_a_project_in_capsule_only_with_a_compose_file() {
+    let dir = TempDir::new().unwrap();
+    let file = dir.path().join("projects.json");
+    let mut registry = Registry::load(&file).unwrap();
+    let path = orbel_project(dir.path(), "shop");
+    registry.add(&path).unwrap();
+
+    let refused = registry.set_engine("shop", Engine::Capsule);
+    std::fs::write(path.join("compose.yaml"), "services: {}\n").unwrap();
+    registry.set_engine("shop", Engine::Capsule).unwrap();
+
+    assert!(matches!(refused, Err(Error::NoCompose(_))));
+    assert_eq!(
+        Registry::load(&file).unwrap().find("shop").unwrap().engine,
+        Engine::Capsule
+    );
 }

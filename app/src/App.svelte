@@ -33,7 +33,7 @@
 
   async function refresh() {
     list = await api.projects();
-    lines = current?.running ? await api.logs(current.name) : [];
+    lines = current ? await api.logs(current.name) : [];
   }
 
   async function openFolder() {
@@ -121,6 +121,17 @@
               <option value={version}>PHP {version}</option>
             {/each}
           </select>
+          {#if current.has_compose || current.engine === "capsule"}
+            <select
+              value={current.engine}
+              disabled={busy}
+              aria-label="Engine"
+              onchange={(event) => attempt(() => api.setEngine(current.name, event.currentTarget.value as api.Engine))}
+            >
+              <option value="native">Native</option>
+              <option value="capsule">Docker (Capsule)</option>
+            </select>
+          {/if}
           {#if current.running}
             <button onclick={() => openUrl(current.url)}>Open {current.url}</button>
             <button disabled={busy} onclick={() => attempt(() => api.stopProject(current.name))}>Stop</button>

@@ -41,17 +41,33 @@ impl Logs {
     }
 }
 
-/// Turns a JSON log line of the server into `LEVEL message`; any other line is kept as it is.
+/// Turns a JSON log line of the server into `LEVEL message`; any other line is kept without its colors.
 #[must_use]
 pub fn readable(line: &str) -> String {
     let Ok(entry) = serde_json::from_str::<serde_json::Value>(line) else {
-        return line.to_owned();
+        return without_colors(line);
     };
 
     match (entry["level"].as_str(), entry["msg"].as_str()) {
         (Some(level), Some(message)) => format!("{} {message}", level.to_uppercase()),
         _ => line.to_owned(),
     }
+}
+
+/// Drops the terminal color codes (`ESC [ ... m`) that containers write when they run with a TTY.
+fn without_colors(line: &str) -> String {
+    let mut text = String::with_capacity(line.len());
+    let mut chars = line.chars();
+
+    while let Some(char) = chars.next() {
+        if char == '\u{1b}' {
+            chars.by_ref().find(|&code| code == 'm');
+        } else {
+            text.push(char);
+        }
+    }
+
+    text
 }
 
 #[cfg(test)]
@@ -64,6 +80,10 @@ mod tests {
 
         assert_eq!(readable(line), "INFO server running");
         assert_eq!(readable("plain text"), "plain text");
+        assert_eq!(
+            readable("api-1  | \u{1b}[34mINFO\u{1b}[0m started"),
+            "api-1  | INFO started"
+        );
     }
 
     #[test]

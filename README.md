@@ -42,6 +42,7 @@ version (8.2 to 8.5) and system, with the extensions an Orbel API needs, and att
 | --- | --- |
 | **New project** | Type a name, choose the PHP version, pick a folder: the app creates the project from `orbel/php`. |
 | **PHP version** | Switches a project to another PHP version; a running project stops and starts again on Start. |
+| **Engine** | Shown when the project has a Capsule `compose.yaml`: **Native** runs the app's PHP runtime, **Docker (Capsule)** runs `docker compose up` with the project's port and PHP version. Docker must be installed. |
 | **Open a folder** | Adds an existing project: its `composer.json` must require `orbel/framework`. |
 | **Start** | Installs the dependencies if `vendor/` is missing, then starts the server. |
 | **Stop** | Stops the server. |

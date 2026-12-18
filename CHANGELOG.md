@@ -8,6 +8,9 @@ All notable changes to Orbel Station are documented here. The format follows
 
 ### Added
 
+- Docker engine: a project with a Capsule `compose.yaml` can run with `docker compose` instead of the app's runtime,
+  on the same port and PHP version; Stop stops its containers.
+- The logs of a server that stopped by itself stay visible, so the reason shows.
 - Automatic updates: at startup the app installs a newer published version in the background and offers to restart.
 - `Release` workflow: a `vX.Y.Z` tag builds the macOS (Apple silicon, Intel) and Linux (AppImage, .deb) installers
   and the signed update files into a draft release; macOS builds are signed and notarized once the Apple secrets exist.

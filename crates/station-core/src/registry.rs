@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 
 use crate::project::ensure_orbel_project;
-use crate::{Error, Project, Result, DEFAULT_PHP, PHP_VERSIONS};
+use crate::{Engine, Error, Project, Result, DEFAULT_PHP, PHP_VERSIONS};
 
 /// The first port given to a project; each new project takes the next free one.
 const FIRST_PORT: u16 = 8000;
@@ -38,6 +38,13 @@ impl Registry {
             .ok_or_else(|| Error::UnknownProject(name.to_owned()))
     }
 
+    fn find_mut(&mut self, name: &str) -> Result<&mut Project> {
+        self.projects
+            .iter_mut()
+            .find(|project| project.name == name)
+            .ok_or_else(|| Error::UnknownProject(name.to_owned()))
+    }
+
     /// Adds the Orbel project in `path` with a free port; adding a known folder again returns it unchanged.
     pub fn add(&mut self, path: &Path) -> Result<Project> {
         let path = path.canonicalize()?;
@@ -51,6 +58,7 @@ impl Registry {
             name: self.free_name(&path),
             port: self.free_port(),
             php: DEFAULT_PHP.to_owned(),
+            engine: Engine::Native,
             path,
         };
         self.projects.push(project.clone());
@@ -65,12 +73,20 @@ impl Registry {
             return Err(Error::UnsupportedPhp(php.to_owned()));
         }
 
-        let project = self
-            .projects
-            .iter_mut()
-            .find(|project| project.name == name)
-            .ok_or_else(|| Error::UnknownProject(name.to_owned()))?;
-        php.clone_into(&mut project.php);
+        php.clone_into(&mut self.find_mut(name)?.php);
+
+        self.save()
+    }
+
+    /// Changes what runs a project; Capsule needs the `compose.yaml` that `./orbel capsule:install` writes.
+    pub fn set_engine(&mut self, name: &str, engine: Engine) -> Result<()> {
+        let project = self.find_mut(name)?;
+
+        if engine == Engine::Capsule && !project.has_compose() {
+            return Err(Error::NoCompose(name.to_owned()));
+        }
+
+        project.engine = engine;
 
         self.save()
     }

@@ -58,6 +58,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             commands::create_project,
             commands::remove_project,
             commands::set_php,
+            commands::set_engine,
             commands::start_project,
             commands::stop_project,
             commands::logs,
