@@ -34,9 +34,8 @@ impl Domains {
     pub fn enable(&self, frankenphp: &Path, projects: &[Project]) -> Result<()> {
         std::fs::create_dir_all(&self.folder)?;
         self.create_authority()?;
-        std::fs::copy(frankenphp, self.proxy_binary())?;
         std::fs::write(self.hosts_path(), hosts(&read_hosts(), projects))?;
-        run_as_admin(&self.setup_script())?;
+        run_as_admin(&self.setup_script(frankenphp))?;
         trust_for_browsers(&self.certificate());
         std::fs::write(self.caddyfile_path(), self.caddyfile(projects))?;
 
@@ -58,14 +57,16 @@ impl Domains {
         Ok(())
     }
 
-    pub fn proxy(&self) -> Result<Server> {
-        Server::proxy(&self.proxy_binary(), &self.caddyfile_path())
+    /// Starts the proxy with `frankenphp`, the binary of an installed runtime.
+    pub fn proxy(&self, frankenphp: &Path) -> Result<Server> {
+        Server::proxy(frankenphp, &self.caddyfile_path())
     }
 
     /// The proxy configuration: one site per project, its certificate issued by the local authority.
     #[must_use]
     pub fn caddyfile(&self, projects: &[Project]) -> String {
-        let quoted = |path: PathBuf| format!("\"{}\"", path.display());
+        // Forward slashes: Windows accepts them, and the Caddyfile reads no escape in them.
+        let quoted = |path: PathBuf| format!("\"{}\"", path.display().to_string().replace('\\', "/"));
         let mut config = format!(
             "{{\n\tadmin off\n\tstorage file_system {}\n\tskip_install_trust\n\tauto_https disable_redirects\n\
              \tpki {{\n\t\tca local {{\n\t\t\tname \"Orbel Station\"\n\t\t\troot {{\n\t\t\t\tformat pem_file\n\
@@ -110,8 +111,15 @@ impl Domains {
         Ok(())
     }
 
-    fn setup_script(&self) -> String {
+    fn setup_script(&self, frankenphp: &Path) -> String {
         let certificate = quote(&self.certificate());
+
+        if cfg!(windows) {
+            return format!(
+                "certutil -addstore -f Root {certificate}\nif ($LASTEXITCODE) {{ exit 1 }}\n{}",
+                self.hosts_script()
+            );
+        }
 
         if cfg!(target_os = "macos") {
             return format!(
@@ -126,12 +134,20 @@ impl Domains {
              cp {certificate} \"$anchors/orbel-station.crt\" && break; done; \
              (update-ca-certificates || update-ca-trust || trust extract-compat) >/dev/null 2>&1; \
              setcap cap_net_bind_service=+ep {} && {}",
-            quote(&self.proxy_binary()),
+            quote(frankenphp),
             self.hosts_script()
         )
     }
 
     fn hosts_script(&self) -> String {
+        if cfg!(windows) {
+            return format!(
+                "Copy-Item -Force {} {}",
+                quote(&self.hosts_path()),
+                quote(&hosts_file())
+            );
+        }
+
         let copy = format!("cp {} /etc/hosts", quote(&self.hosts_path()));
 
         if cfg!(target_os = "macos") {
@@ -147,10 +163,6 @@ impl Domains {
 
     fn key(&self) -> PathBuf {
         self.folder.join("authority.key")
-    }
-
-    fn proxy_binary(&self) -> PathBuf {
-        self.folder.join("frankenphp")
     }
 
     fn hosts_path(&self) -> PathBuf {
@@ -190,8 +202,22 @@ pub fn hosts(current: &str, projects: &[Project]) -> String {
     text
 }
 
+fn hosts_file() -> PathBuf {
+    if cfg!(windows) {
+        let root = std::env::var_os("SystemRoot").unwrap_or_else(|| "C:\\Windows".into());
+
+        return Path::new(&root)
+            .join("System32")
+            .join("drivers")
+            .join("etc")
+            .join("hosts");
+    }
+
+    PathBuf::from("/etc/hosts")
+}
+
 fn read_hosts() -> String {
-    std::fs::read_to_string("/etc/hosts").unwrap_or_default()
+    std::fs::read_to_string(hosts_file()).unwrap_or_default()
 }
 
 /// Runs `script` as root after the system asks for the administrator password.
@@ -206,9 +232,33 @@ fn run_as_admin(script: &str) -> Result<()> {
             .output()?
     } else if cfg!(target_os = "linux") {
         Command::new("pkexec").args(["sh", "-c", script]).output()?
+    } else if cfg!(windows) {
+        return run_elevated_powershell(script);
     } else {
         return Err(Error::UnsupportedPlatform);
     };
+
+    if output.status.success() {
+        return Ok(());
+    }
+
+    Err(Error::Admin(String::from_utf8_lossy(&output.stderr).trim().to_owned()))
+}
+
+/// Runs `script` in an elevated PowerShell after the user confirms the system prompt, and waits for it.
+fn run_elevated_powershell(script: &str) -> Result<()> {
+    let file = std::env::temp_dir().join("orbel-station-admin.ps1");
+    std::fs::write(&file, format!("$ErrorActionPreference = 'Stop'\n{script}\n"))?;
+    // Start-Process joins its arguments with spaces: the script path goes in double quotes in one string.
+    let arguments = format!("-NoProfile -ExecutionPolicy Bypass -File \"{}\"", file.display()).replace('\'', "''");
+    let launch = format!(
+        "$p = Start-Process powershell -Verb RunAs -Wait -PassThru -WindowStyle Hidden -ArgumentList '{arguments}'; \
+         exit $p.ExitCode"
+    );
+    let output = crate::process::command("powershell")
+        .args(["-NoProfile", "-Command", &launch])
+        .output()?;
+    let _ = std::fs::remove_file(file);
 
     if output.status.success() {
         return Ok(());
@@ -236,8 +286,11 @@ fn trust_for_browsers(certificate: &Path) {
     }
 }
 
+/// A path in single quotes for the administrator script: PowerShell doubles a quote inside, `sh` closes and reopens.
 fn quote(path: &Path) -> String {
-    format!("'{}'", path.display().to_string().replace('\'', "'\\''"))
+    let inner = if cfg!(windows) { "''" } else { "'\\''" };
+
+    format!("'{}'", path.display().to_string().replace('\'', inner))
 }
 
 fn write_private(path: &Path, content: &str) -> Result<()> {

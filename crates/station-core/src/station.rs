@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 
-use crate::{Domains, Engine, Home, Project, Registry, Result, Runtime, Server};
+use crate::{Domains, Engine, Home, Project, Registry, Result, Runtime, Server, DEFAULT_PHP};
 
 /// A project as the app shows it.
 #[derive(Debug, Clone, Serialize)]
@@ -29,8 +29,9 @@ pub struct Station {
 impl Station {
     pub fn open(home: &Home) -> Result<Self> {
         let domains = Domains::new(home.domains());
+        let frankenphp = Runtime::new(home.runtimes(), DEFAULT_PHP).frankenphp();
         // A proxy that cannot start leaves the projects reachable on their ports.
-        let proxy = domains.is_enabled().then(|| domains.proxy().ok()).flatten();
+        let proxy = domains.is_enabled().then(|| domains.proxy(&frankenphp).ok()).flatten();
 
         Ok(Self {
             runtimes: home.runtimes(),
@@ -83,7 +84,7 @@ impl Station {
         self.domains.is_enabled()
     }
 
-    /// Turns on the `.test` domains; `frankenphp` is an installed runtime, copied to serve as the proxy.
+    /// Turns on the `.test` domains; `frankenphp` is the installed runtime that runs the proxy.
     pub fn enable_domains(&mut self, frankenphp: &Path) -> Result<()> {
         self.domains.enable(frankenphp, self.registry.projects())?;
 
@@ -103,7 +104,8 @@ impl Station {
     fn restart_proxy(&mut self) -> Result<()> {
         // The previous proxy must free port 443 before the next one starts.
         self.proxy = None;
-        self.proxy = Some(self.domains.proxy()?);
+        let frankenphp = Runtime::new(&self.runtimes, DEFAULT_PHP).frankenphp();
+        self.proxy = Some(self.domains.proxy(&frankenphp)?);
 
         Ok(())
     }

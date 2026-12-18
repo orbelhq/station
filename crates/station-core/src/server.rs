@@ -2,6 +2,8 @@ use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 
+use crate::process::command;
+
 use crate::logs::Logs;
 use crate::{Engine, Error, Project, Result, Runtime};
 
@@ -38,7 +40,7 @@ impl Server {
 
     /// The proxy of the `.test` domains: FrankenPHP with the given Caddyfile.
     pub fn proxy(frankenphp: &Path, caddyfile: &Path) -> Result<Self> {
-        let mut command = Command::new(frankenphp);
+        let mut command = command(frankenphp);
         command
             .args(["run", "--adapter", "caddyfile", "--config"])
             .arg(caddyfile);
@@ -98,7 +100,7 @@ impl Drop for Server {
 }
 
 fn frankenphp(runtime: &Runtime, project: &Project) -> Command {
-    let mut command = Command::new(runtime.frankenphp());
+    let mut command = command(runtime.frankenphp());
     command
         .args([
             "php-server",
@@ -110,6 +112,7 @@ fn frankenphp(runtime: &Runtime, project: &Project) -> Command {
         ])
         .args(["--listen", &format!("127.0.0.1:{}", project.port)])
         .current_dir(&project.path)
+        .env("PHPRC", runtime.ini_folder())
         .env("APP_ENV", "local");
 
     command
@@ -127,15 +130,13 @@ fn compose_up(project: &Project) -> Command {
 }
 
 fn docker(folder: &Path) -> Command {
-    let mut path = std::env::var_os("PATH").unwrap_or_default();
+    let system = std::env::var_os("PATH").unwrap_or_default();
+    let folders = std::env::split_paths(&system).chain(DOCKER_FOLDERS.iter().map(PathBuf::from));
 
-    for extra in DOCKER_FOLDERS {
-        path.push(":");
-        path.push(extra);
-    }
-
-    let mut command = Command::new("docker");
-    command.current_dir(folder).env("PATH", path);
+    let mut command = command("docker");
+    command
+        .current_dir(folder)
+        .env("PATH", std::env::join_paths(folders).unwrap_or(system));
 
     command
 }

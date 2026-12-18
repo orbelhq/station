@@ -29,7 +29,8 @@
       "app",
       "dmg",
       "deb",
-      "appimage"
+      "appimage",
+      "nsis"
     ],
     "category": "DeveloperTool",
     "shortDescription": "Run Orbel projects on your computer in one click.",
