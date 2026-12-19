@@ -2,6 +2,7 @@
 //!
 //! The desktop app is a thin layer over this crate, so everything here works and is tested without a window.
 
+mod admin;
 mod domains;
 mod error;
 mod home;

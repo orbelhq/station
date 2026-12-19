@@ -4,6 +4,7 @@ use std::process::Command;
 
 use rcgen::{BasicConstraints, CertificateParams, DnType, IsCa, KeyPair, KeyUsagePurpose};
 
+use crate::admin::{run_as_admin, trust_as_user};
 use crate::{Error, Project, Result, Server};
 
 /// The lines of `/etc/hosts` between these marks belong to Orbel Station; the rest is never touched.
@@ -35,6 +36,11 @@ impl Domains {
         std::fs::create_dir_all(&self.folder)?;
         self.create_authority()?;
         std::fs::write(self.hosts_path(), hosts(&read_hosts(), projects))?;
+
+        if cfg!(target_os = "macos") {
+            trust_as_user(&self.certificate())?;
+        }
+
         run_as_admin(&self.setup_script(frankenphp))?;
         trust_for_browsers(&self.certificate());
         std::fs::write(self.caddyfile_path(), self.caddyfile(projects))?;
@@ -121,11 +127,9 @@ impl Domains {
             );
         }
 
+        // macOS trusts the authority before, in the user's session: see `trust_as_user`.
         if cfg!(target_os = "macos") {
-            return format!(
-                "security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain {certificate} && {}",
-                self.hosts_script()
-            );
+            return self.hosts_script();
         }
 
         format!(
@@ -220,53 +224,6 @@ fn read_hosts() -> String {
     std::fs::read_to_string(hosts_file()).unwrap_or_default()
 }
 
-/// Runs `script` as root after the system asks for the administrator password.
-fn run_as_admin(script: &str) -> Result<()> {
-    let output = if cfg!(target_os = "macos") {
-        let escaped = script.replace('\\', "\\\\").replace('"', "\\\"");
-        Command::new("osascript")
-            .args([
-                "-e",
-                &format!("do shell script \"{escaped}\" with administrator privileges"),
-            ])
-            .output()?
-    } else if cfg!(target_os = "linux") {
-        Command::new("pkexec").args(["sh", "-c", script]).output()?
-    } else if cfg!(windows) {
-        return run_elevated_powershell(script);
-    } else {
-        return Err(Error::UnsupportedPlatform);
-    };
-
-    if output.status.success() {
-        return Ok(());
-    }
-
-    Err(Error::Admin(String::from_utf8_lossy(&output.stderr).trim().to_owned()))
-}
-
-/// Runs `script` in an elevated PowerShell after the user confirms the system prompt, and waits for it.
-fn run_elevated_powershell(script: &str) -> Result<()> {
-    let file = std::env::temp_dir().join("orbel-station-admin.ps1");
-    std::fs::write(&file, format!("$ErrorActionPreference = 'Stop'\n{script}\n"))?;
-    // Start-Process joins its arguments with spaces: the script path goes in double quotes in one string.
-    let arguments = format!("-NoProfile -ExecutionPolicy Bypass -File \"{}\"", file.display()).replace('\'', "''");
-    let launch = format!(
-        "$p = Start-Process powershell -Verb RunAs -Wait -PassThru -WindowStyle Hidden -ArgumentList '{arguments}'; \
-         exit $p.ExitCode"
-    );
-    let output = crate::process::command("powershell")
-        .args(["-NoProfile", "-Command", &launch])
-        .output()?;
-    let _ = std::fs::remove_file(file);
-
-    if output.status.success() {
-        return Ok(());
-    }
-
-    Err(Error::Admin(String::from_utf8_lossy(&output.stderr).trim().to_owned()))
-}
-
 /// Browsers on Linux read their own certificate store: add the authority there when `certutil` exists.
 fn trust_for_browsers(certificate: &Path) {
     let Some(home) = std::env::var_os("HOME") else {
@@ -303,4 +260,17 @@ fn write_private(path: &Path, content: &str) -> Result<()> {
     }
 
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn its_administrator_script_leaves_the_trust_to_the_user_on_macos() {
+        let script = Domains::new("/tmp/domains").setup_script(Path::new("/tmp/frankenphp"));
+
+        assert_eq!(cfg!(target_os = "macos"), !script.contains("authority.crt"));
+        assert!(script.contains("hosts"));
+    }
 }

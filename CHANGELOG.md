@@ -6,6 +6,14 @@ All notable changes to Orbel Station are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Creating a project no longer stops on the skeleton's `post-root-package-install` script: the `php` command of
+  the runtime drops the `-d` options that Composer puts before `@php` code, which FrankenPHP's PHP CLI refuses,
+  and runtimes installed by 0.1.0 get the new command on their next use.
+- **Use .test domains** works on macOS: the local authority is trusted in the user's session, which shows the
+  system's password window, since macOS refuses to change trust settings from an administrator script.
+
 ## [0.1.0] - 2026-12-18
 
 ### Added
