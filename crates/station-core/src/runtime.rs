@@ -1,11 +1,8 @@
 use std::ffi::OsString;
-use std::fs::File;
 use std::path::{Path, PathBuf};
 
+use crate::download::{download, unzip, Progress};
 use crate::process::command;
-
-use ureq::tls::{RootCerts, TlsConfig};
-
 use crate::{Error, Result};
 
 /// The release of this repository that holds one FrankenPHP binary per PHP version and system.
@@ -71,11 +68,16 @@ impl Runtime {
 
     /// Downloads this version's FrankenPHP and Composer when they are missing.
     pub fn install(&self) -> Result<()> {
+        self.install_with(&Progress::none())
+    }
+
+    /// Like [`install`](Self::install), reporting the download of FrankenPHP, the large file, to `progress`.
+    pub fn install_with(&self, progress: &Progress) -> Result<()> {
         if !self.frankenphp().is_file() {
             let asset = asset_name(std::env::consts::OS, std::env::consts::ARCH, &self.php)
                 .ok_or(Error::UnsupportedPlatform)?;
             std::fs::create_dir_all(self.dir())?;
-            self.download_runtime(&asset)?;
+            self.download_runtime(&asset, progress)?;
         }
 
         self.update_php_shim()?;
@@ -84,16 +86,32 @@ impl Runtime {
             return Ok(());
         }
 
-        download(COMPOSER_URL, &self.composer())
+        download(COMPOSER_URL, &self.composer(), &Progress::none())
+    }
+
+    /// Deletes this version's files; Composer stays, since every version shares it.
+    pub fn remove(&self) -> Result<()> {
+        match std::fs::remove_dir_all(self.dir()) {
+            Err(error) if error.kind() != std::io::ErrorKind::NotFound => Err(error.into()),
+            _ => Ok(()),
+        }
+    }
+
+    /// The exact PHP version that the installed binary runs, such as `8.4.29`, read from `frankenphp version`.
+    #[must_use]
+    pub fn exact_version(&self) -> Option<String> {
+        let output = command(self.frankenphp()).arg("version").output().ok()?;
+
+        exact_version(&String::from_utf8_lossy(&output.stdout))
     }
 
     /// A static binary on Linux and macOS, with a `php` command beside it; a zip that holds `php.exe` on Windows.
-    fn download_runtime(&self, asset: &str) -> Result<()> {
+    fn download_runtime(&self, asset: &str, progress: &Progress) -> Result<()> {
         let url = format!("{RUNTIMES_URL}/{asset}");
 
         if Path::new(asset).extension().is_some_and(|extension| extension == "zip") {
             let archive = self.dir().join(asset);
-            download(&url, &archive)?;
+            download(&url, &archive, progress)?;
             unzip(&archive, &self.dir()).map_err(|error| Error::Download {
                 url,
                 reason: error.to_string(),
@@ -102,7 +120,7 @@ impl Runtime {
             return Ok(std::fs::remove_file(archive)?);
         }
 
-        download(&url, &self.frankenphp())?;
+        download(&url, &self.frankenphp(), progress)?;
 
         make_executable(&self.frankenphp())
     }
@@ -176,32 +194,17 @@ pub fn asset_name(os: &str, arch: &str, php: &str) -> Option<String> {
     Some(format!("frankenphp-php{php}-{system}"))
 }
 
-/// Streams `url` into a temporary file next to `target`, then moves it in place.
-///
-/// Certificates are checked against the system's store, so a company proxy that the system trusts works too.
-fn download(url: &str, target: &Path) -> Result<()> {
-    let failed = |reason: String| Error::Download {
-        url: url.to_owned(),
-        reason,
-    };
-    let tls = TlsConfig::builder().root_certs(RootCerts::PlatformVerifier).build();
-    let agent: ureq::Agent = ureq::Agent::config_builder().tls_config(tls).build().into();
-    let mut response = agent.get(url).call().map_err(|error| failed(error.to_string()))?;
-    let partial = target.with_extension("part");
-    let mut file = File::create(&partial)?;
+/// The PHP version in the output of `frankenphp version`: `FrankenPHP v1.14.2 PHP 8.4.29 Caddy v2.10.2`.
+#[must_use]
+pub fn exact_version(output: &str) -> Option<String> {
+    let mut words = output.split_whitespace();
+    words.find(|word| *word == "PHP")?;
 
-    std::io::copy(&mut response.body_mut().as_reader(), &mut file).map_err(|error| failed(error.to_string()))?;
-    std::fs::rename(&partial, target)?;
-
-    Ok(())
+    words.next().map(str::to_owned)
 }
 
 fn executable(name: &str) -> String {
     format!("{name}{}", std::env::consts::EXE_SUFFIX)
-}
-
-fn unzip(archive: &Path, folder: &Path) -> zip::result::ZipResult<()> {
-    zip::ZipArchive::new(File::open(archive)?)?.extract(folder)
 }
 
 #[cfg(unix)]
@@ -242,6 +245,14 @@ mod tests {
         );
         assert_eq!(asset("windows", "aarch64"), None);
         assert_eq!(asset("macos", "x86_64"), None);
+    }
+
+    #[test]
+    fn it_reads_the_exact_php_version_of_the_binary() {
+        let output = "FrankenPHP v1.14.2 PHP 8.4.29 Caddy v2.10.2 h1:abc\n";
+
+        assert_eq!(exact_version(output).as_deref(), Some("8.4.29"));
+        assert_eq!(exact_version("unexpected"), None);
     }
 
     #[cfg(unix)]

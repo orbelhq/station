@@ -1,18 +1,38 @@
 use std::collections::VecDeque;
 use std::io::{BufRead, BufReader, Read};
 use std::sync::{Arc, Mutex, PoisonError};
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use serde::Serialize;
 
 /// How many lines a project keeps; older lines are dropped.
 const CAPACITY: usize = 1000;
 
+/// One line of a server, made readable: when it came, how serious it is, and what it says.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct LogLine {
+    /// Milliseconds since the Unix epoch.
+    pub at: u64,
+    pub level: Level,
+    pub message: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Level {
+    Info,
+    Warn,
+    Error,
+}
+
 /// The last lines a server wrote, shared between the threads that read its output and the app.
 #[derive(Debug, Clone, Default)]
 pub struct Logs {
-    lines: Arc<Mutex<VecDeque<String>>>,
+    lines: Arc<Mutex<VecDeque<LogLine>>>,
 }
 
 impl Logs {
-    pub fn push(&self, line: String) {
+    pub fn push(&self, line: LogLine) {
         let mut lines = self.lines.lock().unwrap_or_else(PoisonError::into_inner);
 
         if lines.len() == CAPACITY {
@@ -23,7 +43,7 @@ impl Logs {
     }
 
     #[must_use]
-    pub fn lines(&self) -> Vec<String> {
+    pub fn lines(&self) -> Vec<LogLine> {
         let lines = self.lines.lock().unwrap_or_else(PoisonError::into_inner);
 
         lines.iter().cloned().collect()
@@ -41,16 +61,50 @@ impl Logs {
     }
 }
 
-/// Turns a JSON log line of the server into `LEVEL message`; any other line is kept without its colors.
+/// Reads a JSON log line of the server as its level and message; any other line is kept without its colors,
+/// with the level that it names.
 #[must_use]
-pub fn readable(line: &str) -> String {
-    let Ok(entry) = serde_json::from_str::<serde_json::Value>(line) else {
-        return without_colors(line);
+pub fn readable(line: &str) -> LogLine {
+    let entry = serde_json::from_str::<serde_json::Value>(line).unwrap_or_default();
+    let (level, message) = if let (Some(level), Some(message)) = (entry["level"].as_str(), entry["msg"].as_str()) {
+        (Level::named(level), message.to_owned())
+    } else {
+        let text = without_colors(line);
+        (Level::named(&text), text)
     };
 
-    match (entry["level"].as_str(), entry["msg"].as_str()) {
-        (Some(level), Some(message)) => format!("{} {message}", level.to_uppercase()),
-        _ => line.to_owned(),
+    LogLine {
+        at: now(),
+        level,
+        message,
+    }
+}
+
+/// The time, in milliseconds since the Unix epoch.
+#[must_use]
+pub fn now() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |time| u64::try_from(time.as_millis()).unwrap_or(u64::MAX))
+}
+
+impl Level {
+    /// The level that a level name or a whole line names; a line that names none is information.
+    fn named(text: &str) -> Self {
+        let text = text.to_lowercase();
+        let has = |words: &[&str]| {
+            words
+                .iter()
+                .any(|word| text.split(|c: char| !c.is_alphanumeric()).any(|w| w == *word))
+        };
+
+        if has(&["error", "fatal", "panic", "critical"]) {
+            Self::Error
+        } else if has(&["warn", "warning"]) {
+            Self::Warn
+        } else {
+            Self::Info
+        }
     }
 }
 
@@ -74,16 +128,23 @@ fn without_colors(line: &str) -> String {
 mod tests {
     use super::*;
 
+    fn read(line: &str) -> (Level, String) {
+        let line = readable(line);
+
+        (line.level, line.message)
+    }
+
     #[test]
     fn it_reads_server_json_lines() {
-        let line = r#"{"level":"info","ts":1797621057.1,"logger":"http","msg":"server running"}"#;
+        let line = r#"{"level":"warn","ts":1797621057.1,"logger":"http","msg":"slow request"}"#;
 
-        assert_eq!(readable(line), "INFO server running");
-        assert_eq!(readable("plain text"), "plain text");
+        assert_eq!(read(line), (Level::Warn, "slow request".to_owned()));
+        assert_eq!(read("plain text"), (Level::Info, "plain text".to_owned()));
         assert_eq!(
-            readable("api-1  | \u{1b}[34mINFO\u{1b}[0m started"),
-            "api-1  | INFO started"
+            read("api-1  | \u{1b}[31mERROR\u{1b}[0m failed"),
+            (Level::Error, "api-1  | ERROR failed".to_owned())
         );
+        assert!(readable("x").at > 0);
     }
 
     #[test]
@@ -91,11 +152,11 @@ mod tests {
         let logs = Logs::default();
 
         for n in 0..=CAPACITY {
-            logs.push(n.to_string());
+            logs.push(readable(&n.to_string()));
         }
 
         let lines = logs.lines();
         assert_eq!(lines.len(), CAPACITY);
-        assert_eq!(lines.first().map(String::as_str), Some("1"));
+        assert_eq!(lines.first().map(|line| line.message.as_str()), Some("1"));
     }
 }

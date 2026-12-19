@@ -19,7 +19,7 @@ pub fn build(app: &AppHandle) -> tauri::Result<()> {
         ],
     )?;
 
-    TrayIconBuilder::with_id("main")
+    let tray = TrayIconBuilder::with_id("main")
         .icon_templated(Image::from_bytes(ICON)?)
         .tooltip("Orbel Station")
         .menu(&menu)
@@ -31,7 +31,7 @@ pub fn build(app: &AppHandle) -> tauri::Result<()> {
         })
         .build(app)?;
 
-    Ok(())
+    tray.set_visible(commands::station(&app.state::<App>()).settings().menu_bar)
 }
 
 fn show(app: &AppHandle) {

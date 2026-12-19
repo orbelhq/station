@@ -4,19 +4,25 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod commands;
+mod runtimes;
+mod settings;
 mod tray;
 mod updates;
 
+use std::collections::HashMap;
 use std::path::PathBuf;
-use std::sync::Mutex;
+use std::sync::atomic::AtomicBool;
+use std::sync::{Arc, Mutex};
 
 use station_core::{Home, Station};
 use tauri::{Manager, RunEvent, WindowEvent};
 
-/// What every command can reach: the runtimes folder for slow work, the station behind a lock for quick work.
+/// What every command can reach: the runtimes folder for slow work, the station behind a lock for quick work,
+/// and the cancel flag of each download in progress, by PHP version.
 pub struct App {
     runtimes: PathBuf,
     station: Mutex<Station>,
+    downloads: Mutex<HashMap<String, Arc<AtomicBool>>>,
 }
 
 fn main() {
@@ -31,12 +37,14 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let app = App {
         runtimes: home.runtimes(),
         station: Mutex::new(Station::open(&home)?),
+        downloads: Mutex::default(),
     };
 
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_autostart::Builder::new().build())
         .manage(app)
         .setup(|app| {
             tray::build(app.handle())?;
@@ -45,8 +53,8 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             Ok(())
         })
         .on_window_event(|window, event| {
-            // Closing the window keeps the servers running: the tray icon brings it back or quits.
-            if let WindowEvent::CloseRequested { api, .. } = event {
+            // Closing the main window keeps the servers running: the tray icon brings it back or quits.
+            if let (WindowEvent::CloseRequested { api, .. }, "main") = (event, window.label()) {
                 api.prevent_close();
                 let _ = window.hide();
             }
@@ -62,9 +70,20 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             commands::start_project,
             commands::stop_project,
             commands::logs,
+            commands::save_logs,
+            commands::open_in_editor,
+            commands::open_terminal,
             commands::domains_enabled,
             commands::enable_domains,
+            commands::settings,
+            commands::set_settings,
             commands::restart,
+            runtimes::runtimes,
+            runtimes::tools,
+            runtimes::install_runtime,
+            runtimes::cancel_install,
+            runtimes::remove_runtime,
+            settings::open_settings,
         ])
         .build(tauri::generate_context!())?
         .run(|handle, event| {

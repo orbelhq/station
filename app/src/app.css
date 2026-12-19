@@ -1,29 +1,55 @@
-/* Orbel design system: ink on cream, one orange accent, teal for success. No shadow, no gradient. */
+/* Orbel design system: ink on cream, one orange accent, teal for success. No shadow, no gradient.
+   Every size sits on a 4 px grid: 32 px controls, 52 px toolbars, 24 px vertical and 32 px side margins. */
 :root {
   --ink: #11131a;
   --cream: #f6f3ec;
-  --line: #ddd8cc;
-  --quiet: #5f6270;
+  --panel: #ffffff;
+  --sunken: #ece6da;
+  --sidebar: #efebe2;
+  --line: #ddd6c8;
+  --line-strong: #7d8290;
+  --edge: #c9c1b1;
+  --muted: #585e6c;
   --flare: #f2561c;
   --flare-text: #b8400f;
   --ion: #0f7a6e;
-  --panel: #ffffff;
+  --ion-tint: #e3f1ee;
+  --warn-tint: #fdf0e6;
+  --danger: #b42318;
+  --danger-tint: #fbe9e7;
+  --danger-line: #e4b5af;
+  --hover: rgba(17, 19, 26, 0.07);
+  --scrim: rgba(17, 19, 26, 0.12);
+  --mono: "JetBrains Mono", ui-monospace, monospace;
   color-scheme: light dark;
   font-family: "Sora", system-ui, sans-serif;
-  font-size: 14px;
+  font-size: 13px;
+  line-height: 20px;
   color: var(--ink);
   background: var(--cream);
+  -webkit-font-smoothing: antialiased;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
     --ink: #f6f3ec;
     --cream: #11131a;
+    --panel: #181b24;
+    --sunken: #242833;
+    --sidebar: #151820;
     --line: #2a2d38;
-    --quiet: #9a9cab;
+    --line-strong: #5d6272;
+    --edge: #3a3e4b;
+    --muted: #9a9cab;
     --flare-text: #ff7a45;
     --ion: #3cc7b5;
-    --panel: #181b24;
+    --ion-tint: #16302d;
+    --warn-tint: #352619;
+    --danger: #f97066;
+    --danger-tint: #361b19;
+    --danger-line: #6b2e28;
+    --hover: rgba(246, 243, 236, 0.08);
+    --scrim: rgba(0, 0, 0, 0.4);
   }
 }
 
@@ -31,25 +57,25 @@
   box-sizing: border-box;
 }
 
-body {
+html,
+body,
+#app {
+  height: 100%;
   margin: 0;
+  overflow: hidden;
+  user-select: none;
+  cursor: default;
+}
+
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
 }
 
 button {
-  font: inherit;
-  font-weight: 600;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  padding: 7px 14px;
-  background: var(--panel);
-  color: var(--ink);
   cursor: pointer;
-}
-
-button.primary {
-  background: var(--flare);
-  border-color: var(--flare);
-  color: #11131a;
 }
 
 button:disabled {
@@ -57,12 +83,288 @@ button:disabled {
   cursor: default;
 }
 
-input,
-select {
-  font: inherit;
-  border: 1px solid var(--line);
+:focus-visible {
+  outline: 2px solid var(--flare);
+  outline-offset: 1px;
+}
+
+h1,
+h2,
+p,
+ol,
+ul {
+  margin: 0;
+}
+
+.mono {
+  font-family: var(--mono);
+}
+
+.muted {
+  color: var(--muted);
+}
+
+/* Buttons: 32 px high. Secondary on white with a strong border, primary in flare with ink text. */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--line-strong);
   border-radius: 8px;
-  padding: 7px 10px;
   background: var(--panel);
   color: var(--ink);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.btn.primary {
+  background: var(--flare);
+  border-color: var(--flare);
+  color: #11131a;
+}
+
+.ghost {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--ink);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.icon-btn,
+.plain-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--ink);
+}
+
+/* An icon button with no frame: the "more" menus and the tools of a panel. */
+.plain-icon {
+  border: 0;
+  background: none;
+  color: var(--muted);
+}
+
+.plain-icon:hover,
+.ghost:hover {
+  background: var(--hover);
+}
+
+/* A field with a leading search icon. */
+.search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--muted);
+}
+
+.search input {
+  flex: 1;
+  min-width: 0;
+  padding: 0 2px;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--ink);
+  font-size: 13px;
+}
+
+.search input::placeholder {
+  color: var(--muted);
+}
+
+kbd {
+  margin-left: auto;
+  padding: 0 6px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--cream);
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 11px;
+  line-height: 16px;
+}
+
+/* A menu button: a native select drawn as a 32 px button with a chevron. */
+.dropdown {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  height: 32px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+}
+
+.dropdown select {
+  height: 30px;
+  padding: 0 32px 0 10px;
+  border: 0;
+  outline: 0;
+  background: none;
+  font-size: 13px;
+  font-weight: 600;
+  appearance: none;
+}
+
+.dropdown > svg {
+  position: absolute;
+  right: 10px;
+  color: var(--muted);
+  pointer-events: none;
+}
+
+/* Two to four choices in a sunken track: the selected one is a white pill. */
+.segmented {
+  display: flex;
+  gap: 2px;
+  height: 32px;
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--sunken);
+}
+
+.segmented button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 28px;
+  min-width: 28px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.segmented button.icon {
+  width: 28px;
+  padding: 0;
+}
+
+.segmented button[aria-pressed="true"] {
+  background: var(--panel);
+  color: var(--ink);
+}
+
+.panel {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+  overflow: hidden;
+}
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 4px;
+  background: var(--sunken);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 6px;
+  background: var(--sunken);
+  font-family: var(--mono);
+  font-size: 11.5px;
+  line-height: 16px;
+  white-space: nowrap;
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  flex-shrink: 0;
+  border-radius: 999px;
+  background: var(--line-strong);
+}
+
+.progress {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--sunken);
+  overflow: hidden;
+}
+
+.progress > span {
+  display: block;
+  height: 100%;
+  background: var(--flare);
+}
+
+/* An error said in a tinted box, with an icon. */
+.alert {
+  display: flex;
+  gap: 16px;
+  padding: 16px;
+  border-radius: 8px;
+  background: var(--danger-tint);
+  color: var(--ink);
+}
+
+.alert > svg {
+  flex-shrink: 0;
+  color: var(--danger);
+}
+
+.alert strong {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+.switch {
+  display: flex;
+  justify-content: flex-start;
+  width: 38px;
+  height: 22px;
+  padding: 2px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--line-strong);
+}
+
+.switch[aria-checked="true"] {
+  justify-content: flex-end;
+  background: var(--ion);
+}
+
+.switch::after {
+  content: "";
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  background: #ffffff;
 }

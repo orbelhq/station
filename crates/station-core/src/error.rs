@@ -40,6 +40,19 @@ pub enum Error {
     #[error("Orbel Station does not run on this system yet")]
     UnsupportedPlatform,
 
+    #[error("the download was cancelled")]
+    Cancelled,
+
+    #[error("{language} {version} runs {projects}: stop it first")]
+    RuntimeInUse {
+        language: &'static str,
+        version: String,
+        projects: String,
+    },
+
+    #[error("{0} could not be opened")]
+    Open(String),
+
     #[error("composer {command} failed: {output}")]
     Composer { command: String, output: String },
 }

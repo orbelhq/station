@@ -59,6 +59,7 @@ impl Registry {
             language: language.name.to_owned(),
             version: language.default_version.to_owned(),
             engine: Engine::Native,
+            last_started: None,
             path,
         };
         self.projects.push(project.clone());
@@ -94,6 +95,13 @@ impl Registry {
         }
 
         project.engine = engine;
+
+        self.save()
+    }
+
+    /// Remembers when a project started, in milliseconds since the Unix epoch.
+    pub fn set_last_started(&mut self, name: &str, at: u64) -> Result<()> {
+        self.find_mut(name)?.last_started = Some(at);
 
         self.save()
     }

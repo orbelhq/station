@@ -35,4 +35,9 @@ impl Home {
     pub fn projects_file(&self) -> PathBuf {
         self.root.join("projects.json")
     }
+
+    #[must_use]
+    pub fn settings_file(&self) -> PathBuf {
+        self.root.join("settings.json")
+    }
 }
