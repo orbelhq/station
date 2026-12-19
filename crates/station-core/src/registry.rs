@@ -86,7 +86,7 @@ impl Registry {
         self.save()
     }
 
-    /// Changes what runs a project; Capsule needs the `compose.yaml` that `./orbel capsule:install` writes.
+    /// Changes what runs a project; Capsule needs the `compose.yaml` that `orbel capsule:install` writes.
     pub fn set_engine(&mut self, name: &str, engine: Engine) -> Result<()> {
         let project = self.find_mut(name)?;
 

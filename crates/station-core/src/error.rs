@@ -25,7 +25,7 @@ pub enum Error {
         available: String,
     },
 
-    #[error("{0} has no compose.yaml: run ./orbel capsule:install in the project first")]
+    #[error("{0} has no compose.yaml: run orbel capsule:install in the project first")]
     NoCompose(String),
 
     #[error("Docker is not installed: install it to run this project with Capsule")]

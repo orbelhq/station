@@ -31,7 +31,7 @@
     <div class="row last">
       <span class="label">
         Runs with<span class="hint">
-          {project.has_compose ? "Docker uses the project's compose.yaml" : "Run ./orbel capsule:install to use Docker"}
+          {project.has_compose ? "Docker uses the project's compose.yaml" : "Run orbel capsule:install to use Docker"}
         </span>
       </span>
       <span class="dropdown">
