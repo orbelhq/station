@@ -12,8 +12,25 @@ use crate::{Error, Result};
 const RUNTIMES_URL: &str = "https://github.com/orbelhq/station/releases/download/runtimes-v1";
 const COMPOSER_URL: &str = "https://github.com/composer/composer/releases/latest/download/composer.phar";
 
-/// A `php` command for Composer scripts and project tools: FrankenPHP's own PHP CLI.
-const PHP_SHIM: &str = "#!/bin/sh\nexec \"$(dirname \"$0\")/frankenphp\" php-cli \"$@\"\n";
+/// A `php` command for Composer scripts and project tools: FrankenPHP's own PHP CLI. That CLI runs a script or
+/// `-r` code but stops on the `-d` options that Composer puts before them in `@php` scripts, so they are dropped.
+const PHP_SHIM: &str = r#"#!/bin/sh
+dir=$(dirname "$0")
+options=1
+for arg do
+  shift
+  if [ -n "$value" ]; then value=; continue; fi
+  if [ -n "$options" ]; then
+    case $arg in
+      -d) value=1; continue ;;
+      -d*) continue ;;
+      *) options= ;;
+    esac
+  fi
+  set -- "$@" "$arg"
+done
+exec "$dir/frankenphp" php-cli "$@"
+"#;
 
 /// One PHP version's runtime: a static FrankenPHP binary, which is both the server and the PHP CLI,
 /// plus Composer, shared by every version.
@@ -61,6 +78,8 @@ impl Runtime {
             self.download_runtime(&asset)?;
         }
 
+        self.update_php_shim()?;
+
         if self.composer().is_file() {
             return Ok(());
         }
@@ -84,7 +103,17 @@ impl Runtime {
         }
 
         download(&url, &self.frankenphp())?;
-        make_executable(&self.frankenphp())?;
+
+        make_executable(&self.frankenphp())
+    }
+
+    /// Writes the `php` command beside a static binary, and replaces one that an earlier version wrote.
+    /// The Windows runtime has a real `php.exe`.
+    fn update_php_shim(&self) -> Result<()> {
+        if cfg!(windows) || std::fs::read_to_string(self.php()).is_ok_and(|shim| shim == PHP_SHIM) {
+            return Ok(());
+        }
+
         std::fs::write(self.php(), PHP_SHIM)?;
 
         make_executable(&self.php())
@@ -213,5 +242,36 @@ mod tests {
         );
         assert_eq!(asset("windows", "aarch64"), None);
         assert_eq!(asset("macos", "x86_64"), None);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn its_php_command_drops_the_options_that_composer_gives_before_the_code() {
+        let root = tempfile::TempDir::new().unwrap();
+        let runtime = Runtime::new(root.path(), "8.4");
+        std::fs::create_dir_all(runtime.dir()).unwrap();
+        // A FrankenPHP that prints the arguments it receives, one per line.
+        std::fs::write(runtime.frankenphp(), "#!/bin/sh\nprintf '%s\\n' \"$@\"\n").unwrap();
+        make_executable(&runtime.frankenphp()).unwrap();
+        std::fs::write(runtime.php(), "an earlier shim").unwrap();
+
+        runtime.update_php_shim().unwrap();
+        let output = command(runtime.php())
+            .args([
+                "-d",
+                "memory_limit=1G",
+                "-dallow_url_fopen=1",
+                "-r",
+                "echo 1;",
+                "-d",
+                "kept",
+            ])
+            .output()
+            .unwrap();
+
+        assert_eq!(
+            String::from_utf8_lossy(&output.stdout),
+            "php-cli\n-r\necho 1;\n-d\nkept\n"
+        );
     }
 }

@@ -23,6 +23,7 @@ The app is three layers, and a call always goes down them in this order:
 | `crates/station-core/src/runtime.rs` | `Runtime`: downloads FrankenPHP and Composer for one PHP version |
 | `crates/station-core/src/server.rs` | `Server`: one running FrankenPHP or `docker compose` process and its logs |
 | `crates/station-core/src/domains.rs` | `Domains`: the `.test` proxy, its Caddyfile, the local authority and the hosts file block |
+| `crates/station-core/src/admin.rs` | The steps the person approves: administrator scripts, and on macOS the trust of the local authority |
 | `crates/station-core/src/logs.rs` | `Logs`: the last lines of a process, made readable |
 | `crates/station-core/src/home.rs` | `Home`: the paths under `~/.orbel/station` |
 | `crates/station-core/src/process.rs` | Background commands (no console window on Windows) |
