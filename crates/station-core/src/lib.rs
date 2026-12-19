@@ -3,7 +3,9 @@
 //! The desktop app is a thin layer over this crate, so everything here works and is tested without a window.
 
 mod admin;
+mod desktop;
 mod domains;
+mod download;
 mod error;
 mod home;
 mod language;
@@ -13,14 +15,21 @@ mod project;
 mod registry;
 mod runtime;
 mod server;
+mod settings;
 mod station;
+mod tools;
 
+pub use desktop::{open_in_editor, open_terminal};
 pub use domains::{hosts, Domains};
+pub use download::Progress;
 pub use error::{Error, Result};
 pub use home::Home;
 pub use language::{Language, LANGUAGES, PHP};
+pub use logs::{Level, LogLine};
 pub use project::{Engine, Project};
 pub use registry::Registry;
 pub use runtime::Runtime;
 pub use server::Server;
-pub use station::{ProjectState, Station};
+pub use settings::Settings;
+pub use station::{ProjectState, RuntimeState, Station, Status};
+pub use tools::{tools, Tool, ToolState};

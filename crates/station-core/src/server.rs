@@ -4,7 +4,7 @@ use std::process::{Child, Command, Stdio};
 
 use crate::process::command;
 
-use crate::logs::Logs;
+use crate::logs::{Level, LogLine, Logs};
 use crate::{Engine, Error, Project, Result, Runtime};
 
 /// Where Docker installs its command on macOS: an app started from the Dock does not have it in its `PATH`.
@@ -22,6 +22,7 @@ pub struct Server {
     logs: Logs,
     /// The project folder when Docker runs it: its containers must be stopped with `docker compose`.
     compose: Option<PathBuf>,
+    started_at: u64,
 }
 
 impl Server {
@@ -64,7 +65,14 @@ impl Server {
             logs.follow(stderr);
         }
 
-        Ok(Self { child, logs, compose })
+        let started_at = crate::logs::now();
+
+        Ok(Self {
+            child,
+            logs,
+            compose,
+            started_at,
+        })
     }
 
     /// Whether the process still runs; a server that crashed reports `false`.
@@ -73,8 +81,32 @@ impl Server {
     }
 
     #[must_use]
-    pub fn logs(&self) -> Vec<String> {
+    pub fn logs(&self) -> Vec<LogLine> {
         self.logs.lines()
+    }
+
+    /// Why a server that stopped by itself stopped, in a few words when the reason is known: its last error,
+    /// or else its last line.
+    #[must_use]
+    pub fn failure(&self) -> String {
+        let lines = self.logs.lines();
+        let last = lines
+            .iter()
+            .rev()
+            .find(|line| line.level == Level::Error)
+            .or(lines.last());
+
+        match last {
+            Some(line) if line.message.contains("address already in use") => "Port in use".to_owned(),
+            Some(line) => line.message.clone(),
+            None => "Stopped by itself".to_owned(),
+        }
+    }
+
+    /// When the process started, in milliseconds since the Unix epoch: the time of its first line.
+    #[must_use]
+    pub fn started_at(&self) -> u64 {
+        self.started_at
     }
 
     pub fn stop(mut self) {

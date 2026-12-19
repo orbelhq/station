@@ -6,6 +6,24 @@ All notable changes to Orbel Station are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Projects page: a card for each project (status, PHP version, engine, port, uptime or last run, start and stop),
+  a list view, filters by status, a search (⌘K), and a menu with shortcuts (start, logs, open in editor, show the
+  folder, copy the address, remove).
+- Project page: overview, logs with time, level, filter, copy and download, details, and the project's settings;
+  shortcuts ⌘R, ⌘., ⌘B, ⌘L, ⌘E.
+- New project sheet (⌘N): name, language, PHP version, location, then each step of the creation with its progress.
+- Runtimes page: install, cancel and remove each PHP version with its exact version and projects, and Go, Rust and
+  Docker found on the computer.
+- Settings window (⌘,): open at login, menu bar icon, PHP version and folder of new projects, `.test` domains,
+  updates.
+- A first-launch screen, and a macOS window with the traffic lights in the sidebar.
+
+### Changed
+
+- A server that stopped by itself shows as an error, with its reason, such as "Port in use".
+
 ### Fixed
 
 - Creating a project no longer stops on the skeleton's `post-root-package-install` script: the `php` command of

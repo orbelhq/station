@@ -10,6 +10,7 @@ fn project(name: &str, port: u16) -> Project {
         language: "php".to_owned(),
         version: "8.4".to_owned(),
         engine: Engine::Native,
+        last_started: None,
     }
 }
 

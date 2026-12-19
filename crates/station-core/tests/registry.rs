@@ -141,3 +141,16 @@ fn it_reads_the_php_version_saved_before_other_languages() {
 
     assert_eq!((shop.language().name, shop.version.as_str()), ("php", "8.2"));
 }
+
+#[test]
+fn it_remembers_when_a_project_last_started() {
+    let dir = TempDir::new().unwrap();
+    let file = dir.path().join("projects.json");
+    let mut registry = Registry::load(&file).unwrap();
+    registry.add(&orbel_project(dir.path(), "shop")).unwrap();
+
+    registry.set_last_started("shop", 1_797_000_000_000).unwrap();
+
+    let shop = Registry::load(&file).unwrap().find("shop").unwrap().clone();
+    assert_eq!(shop.last_started, Some(1_797_000_000_000));
+}

@@ -3,7 +3,8 @@ use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 
-use crate::{Domains, Engine, Home, Project, Registry, Result, Runtime, Server, PHP};
+use crate::logs::{now, LogLine};
+use crate::{Domains, Engine, Error, Home, Project, Registry, Result, Runtime, Server, Settings, PHP};
 
 /// A project as the app shows it.
 #[derive(Debug, Clone, Serialize)]
@@ -11,9 +12,33 @@ pub struct ProjectState {
     #[serde(flatten)]
     pub project: Project,
     pub url: String,
-    pub running: bool,
+    pub status: Status,
+    /// When the running server started, in milliseconds since the Unix epoch.
+    pub started_at: Option<u64>,
+    /// Why the server stopped by itself, when it did.
+    pub failure: Option<String>,
     /// Whether the project can run in Docker: Capsule wrote its `compose.yaml`.
     pub has_compose: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Status {
+    Running,
+    Stopped,
+    /// The server stopped by itself; its logs show why.
+    Failed,
+}
+
+/// A PHP version as the Runtimes page shows it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct RuntimeState {
+    pub version: String,
+    pub installed: bool,
+    /// The exact version of the installed binary, such as `8.4.29`.
+    pub exact_version: Option<String>,
+    /// How many projects run on this version.
+    pub projects: usize,
 }
 
 /// The projects and the servers that run them. Slow work (downloads, Composer) happens outside, with `Runtime`.
@@ -24,6 +49,8 @@ pub struct Station {
     servers: HashMap<String, Server>,
     domains: Domains,
     proxy: Option<Server>,
+    settings_file: PathBuf,
+    settings: Settings,
 }
 
 impl Station {
@@ -39,26 +66,94 @@ impl Station {
             servers: HashMap::new(),
             domains,
             proxy,
+            settings: Settings::load(&home.settings_file())?,
+            settings_file: home.settings_file(),
         })
     }
 
     pub fn projects(&mut self) -> Vec<ProjectState> {
-        let domains = self.domains.is_enabled();
+        let projects = self.registry.projects().to_vec();
 
-        self.registry
-            .projects()
+        projects.into_iter().map(|project| self.state(project)).collect()
+    }
+
+    fn state(&mut self, project: Project) -> ProjectState {
+        let url = if self.domains.is_enabled() {
+            format!("https://{}", project.domain())
+        } else {
+            project.url()
+        };
+        let server = self.servers.get_mut(&project.name);
+        let running = server.map(|server| (server.is_running(), &*server));
+        let (status, started_at, failure) = match running {
+            Some((true, server)) => (Status::Running, Some(server.started_at()), None),
+            Some((false, server)) => (Status::Failed, None, Some(server.failure())),
+            None => (Status::Stopped, None, None),
+        };
+
+        ProjectState {
+            has_compose: project.has_compose(),
+            project,
+            url,
+            status,
+            started_at,
+            failure,
+        }
+    }
+
+    /// Every PHP version, newest first, with whether it is installed and how many projects run on it.
+    #[must_use]
+    pub fn runtimes(&self) -> Vec<RuntimeState> {
+        PHP.versions
             .iter()
-            .map(|project| ProjectState {
-                project: project.clone(),
-                url: if domains {
-                    format!("https://{}", project.domain())
-                } else {
-                    project.url()
-                },
-                running: self.servers.get_mut(&project.name).is_some_and(Server::is_running),
-                has_compose: project.has_compose(),
+            .rev()
+            .map(|version| {
+                let runtime = Runtime::new(&self.runtimes, version);
+                let projects = self.registry.projects().iter();
+
+                RuntimeState {
+                    version: (*version).to_owned(),
+                    installed: runtime.is_installed(),
+                    exact_version: runtime.is_installed().then(|| runtime.exact_version()).flatten(),
+                    projects: projects.filter(|project| project.version == *version).count(),
+                }
             })
             .collect()
+    }
+
+    /// Deletes a PHP version's files; a project that runs on it, or the `.test` proxy, must stop first.
+    pub fn remove_runtime(&mut self, version: &str) -> Result<()> {
+        let running: Vec<String> = self
+            .registry
+            .projects()
+            .iter()
+            .filter(|project| project.version == version && project.engine == Engine::Native)
+            .filter(|project| self.servers.contains_key(&project.name))
+            .map(|project| project.name.clone())
+            .chain((self.proxy.is_some() && version == PHP.default_version).then(|| "the .test domains".to_owned()))
+            .collect();
+
+        if !running.is_empty() {
+            return Err(Error::RuntimeInUse {
+                language: PHP.label,
+                version: version.to_owned(),
+                projects: running.join(", "),
+            });
+        }
+
+        Runtime::new(&self.runtimes, version).remove()
+    }
+
+    #[must_use]
+    pub fn settings(&self) -> &Settings {
+        &self.settings
+    }
+
+    pub fn set_settings(&mut self, settings: Settings) -> Result<()> {
+        settings.save(&self.settings_file)?;
+        self.settings = settings;
+
+        Ok(())
     }
 
     pub fn project(&self, name: &str) -> Result<Project> {
@@ -122,7 +217,7 @@ impl Station {
         let server = Server::start(&Runtime::new(&self.runtimes, &project.version), project)?;
         self.servers.insert(name.to_owned(), server);
 
-        Ok(())
+        self.registry.set_last_started(name, now())
     }
 
     /// Changes the project's language version; a running server stops, since it runs the previous version.
@@ -153,7 +248,7 @@ impl Station {
     }
 
     #[must_use]
-    pub fn logs(&self, name: &str) -> Vec<String> {
+    pub fn logs(&self, name: &str) -> Vec<LogLine> {
         self.servers.get(name).map(Server::logs).unwrap_or_default()
     }
 }

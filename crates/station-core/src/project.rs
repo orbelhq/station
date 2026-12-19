@@ -18,6 +18,9 @@ pub struct Project {
     pub version: String,
     #[serde(default)]
     pub engine: Engine,
+    /// When the project last started, in milliseconds since the Unix epoch.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_started: Option<u64>,
 }
 
 /// What runs the project: the PHP runtime of the app, or Docker through the project's Capsule `compose.yaml`.
