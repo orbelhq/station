@@ -77,8 +77,8 @@ The logs of a running project show in the main panel.
 
 Orbel Station runs Orbel projects in PHP today. Each language is one entry in the `LANGUAGES` table of
 `station-core` (its name, the manifest that marks a project, its versions), and each project records its
-language and version in `projects.json`. Go, Rust and the next languages join the table with their runtime
-when their Orbel skeleton is published.
+language and version in `projects.json`. Go and the next languages join the table with their runtime. Until then,
+create and run a Go project with the [`orbel` command](https://github.com/orbelhq/cli).
 
 ## Development
 
