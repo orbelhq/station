@@ -5,11 +5,8 @@ use std::process::Command;
 use rcgen::{BasicConstraints, CertificateParams, DnType, IsCa, KeyPair, KeyUsagePurpose};
 
 use crate::admin::{run_as_admin, trust_as_user};
+use crate::hosts::{gives, hosts, hosts_file, read_hosts};
 use crate::{Error, Project, Result, Server};
-
-/// The lines of `/etc/hosts` between these marks belong to Orbel Station; the rest is never touched.
-const BEGIN: &str = "# Orbel Station: begin";
-const END: &str = "# Orbel Station: end";
 
 /// Local domains: `https://<project>.test`, served by one FrankenPHP proxy on port 443 that forwards each
 /// domain to its project's port. The certificates come from a local authority that the system trusts.
@@ -35,7 +32,7 @@ impl Domains {
     pub fn enable(&self, frankenphp: &Path, projects: &[Project]) -> Result<()> {
         std::fs::create_dir_all(&self.folder)?;
         self.create_authority()?;
-        std::fs::write(self.hosts_path(), hosts(&read_hosts(), projects))?;
+        std::fs::write(self.hosts_path(), hosts(&read_hosts(&hosts_file())?, projects))?;
 
         if cfg!(target_os = "macos") {
             trust_as_user(&self.certificate())?;
@@ -51,9 +48,9 @@ impl Domains {
     /// Follows a change in the projects: new domains go to `/etc/hosts`, which asks for the administrator
     /// password only when a domain is missing there.
     pub fn update(&self, projects: &[Project]) -> Result<()> {
-        let current = read_hosts();
+        let current = read_hosts(&hosts_file())?;
 
-        if projects.iter().any(|project| !current.contains(&project.domain())) {
+        if projects.iter().any(|project| !gives(&current, &project.domain())) {
             std::fs::write(self.hosts_path(), hosts(&current, projects))?;
             run_as_admin(&self.hosts_script())?;
         }
@@ -176,52 +173,6 @@ impl Domains {
     fn caddyfile_path(&self) -> PathBuf {
         self.folder.join("Caddyfile")
     }
-}
-
-/// `current` (the text of `/etc/hosts`) with the Orbel Station block replaced by the projects' domains.
-#[must_use]
-pub fn hosts(current: &str, projects: &[Project]) -> String {
-    let mut text = String::new();
-    let mut inside = false;
-
-    for line in current.lines() {
-        match line.trim() {
-            BEGIN => inside = true,
-            END => inside = false,
-            _ if !inside => {
-                let _ = writeln!(text, "{line}");
-            }
-            _ => {}
-        }
-    }
-
-    let _ = writeln!(text, "{BEGIN}");
-
-    for project in projects {
-        let _ = writeln!(text, "127.0.0.1 {0}\n::1 {0}", project.domain());
-    }
-
-    let _ = writeln!(text, "{END}");
-
-    text
-}
-
-fn hosts_file() -> PathBuf {
-    if cfg!(windows) {
-        let root = std::env::var_os("SystemRoot").unwrap_or_else(|| "C:\\Windows".into());
-
-        return Path::new(&root)
-            .join("System32")
-            .join("drivers")
-            .join("etc")
-            .join("hosts");
-    }
-
-    PathBuf::from("/etc/hosts")
-}
-
-fn read_hosts() -> String {
-    std::fs::read_to_string(hosts_file()).unwrap_or_default()
 }
 
 /// Browsers on Linux read their own certificate store: add the authority there when `certutil` exists.

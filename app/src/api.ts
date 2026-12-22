@@ -97,6 +97,14 @@ export const onRuntimeProgress = (show: (version: string, received: number, tota
     show(payload.version, payload.received, payload.total),
   );
 
+// Fires once the install of a PHP version ends, whether it succeeded, failed or was cancelled.
+export const onRuntimeEnded = (show: (version: string) => void) =>
+  listen<string>("runtime-ended", (event) => show(event.payload));
+
+// Fires in every window once the settings are saved, from any of them.
+export const onSettingsChanged = (show: (settings: Settings) => void) =>
+  listen<Settings>("settings-changed", (event) => show(event.payload));
+
 // Fires as each step of a project's creation begins.
 export const onCreateProgress = (show: (name: string, step: CreateStep) => void) =>
   listen<{ name: string; step: CreateStep }>("create-progress", ({ payload }) => show(payload.name, payload.step));

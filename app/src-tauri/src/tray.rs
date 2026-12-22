@@ -25,13 +25,18 @@ pub fn build(app: &AppHandle) -> tauri::Result<()> {
         .menu(&menu)
         .on_menu_event(|app, event| match event.id().as_ref() {
             "show" => show(app),
-            "stop-all" => commands::stop_all(&app.state::<App>()),
+            "stop-all" => stop_all(app.clone()),
             "quit" => app.exit(0),
             _ => {}
         })
         .build(app)?;
 
     tray.set_visible(commands::station(&app.state::<App>()).settings().menu_bar)
+}
+
+/// Stops the projects on another thread: a server takes a moment to stop, and the menu runs on the one of the window.
+fn stop_all(app: AppHandle) {
+    std::thread::spawn(move || commands::stop_all(&app.state::<App>()));
 }
 
 fn show(app: &AppHandle) {

@@ -1,6 +1,7 @@
 use std::collections::VecDeque;
 use std::io::{BufRead, BufReader, Read};
 use std::sync::{Arc, Mutex, PoisonError};
+use std::thread::JoinHandle;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::Serialize;
@@ -50,14 +51,15 @@ impl Logs {
     }
 
     /// Reads `stream` line by line on its own thread until the process closes it.
-    pub fn follow(&self, stream: impl Read + Send + 'static) {
+    pub fn follow(&self, stream: impl Read + Send + 'static) -> JoinHandle<()> {
         let logs = self.clone();
 
         std::thread::spawn(move || {
-            for line in BufReader::new(stream).lines().map_while(std::io::Result::ok) {
-                logs.push(readable(&line));
+            // A line that is not UTF-8 is kept: a server blocks once nobody reads what it writes.
+            for line in BufReader::new(stream).split(b'\n').map_while(std::io::Result::ok) {
+                logs.push(readable(String::from_utf8_lossy(&line).trim_end_matches('\r')));
             }
-        });
+        })
     }
 }
 
@@ -145,6 +147,16 @@ mod tests {
             (Level::Error, "api-1  | ERROR failed".to_owned())
         );
         assert!(readable("x").at > 0);
+    }
+
+    #[test]
+    fn it_follows_a_stream_past_a_line_that_is_not_utf_8() {
+        let logs = Logs::default();
+
+        logs.follow(b"caf\xe9\r\nready\n".as_slice()).join().unwrap();
+
+        let messages: Vec<String> = logs.lines().into_iter().map(|line| line.message).collect();
+        assert_eq!(messages, ["caf\u{fffd}", "ready"]);
     }
 
     #[test]

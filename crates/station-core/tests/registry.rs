@@ -50,6 +50,17 @@ fn it_keeps_names_unique() {
 }
 
 #[test]
+fn it_gives_no_two_projects_the_same_domain() {
+    let dir = TempDir::new().unwrap();
+    let mut registry = Registry::load(dir.path().join("projects.json")).unwrap();
+
+    registry.add(&orbel_project(dir.path(), "my_app")).unwrap();
+    let second = registry.add(&orbel_project(dir.path(), "my-app")).unwrap();
+
+    assert_eq!(second.domain(), "my-app-2.test");
+}
+
+#[test]
 fn it_refuses_a_folder_that_is_not_an_orbel_project() {
     let dir = TempDir::new().unwrap();
     let mut registry = Registry::load(dir.path().join("projects.json")).unwrap();
@@ -68,6 +79,7 @@ fn it_saves_the_projects_between_runs() {
     registry.add(&orbel_project(dir.path(), "shop")).unwrap();
     registry.add(&orbel_project(dir.path(), "blog")).unwrap();
     registry.remove("blog").unwrap();
+    assert!(!file.with_extension("next").exists());
 
     let reloaded = Registry::load(&file).unwrap();
 

@@ -40,6 +40,21 @@ fn default_version() -> String {
     PHP.default_version.to_owned()
 }
 
+/// The local domain of a project: its name in lowercase letters, digits and dashes, then `.test`. A name that has none
+/// of them gives `project.test`.
+pub fn domain_of(name: &str) -> String {
+    let label: String = name
+        .to_lowercase()
+        .chars()
+        .map(|char| if char.is_ascii_alphanumeric() { char } else { '-' })
+        .collect();
+
+    match label.trim_matches('-') {
+        "" => "project.test".to_owned(),
+        label => format!("{label}.test"),
+    }
+}
+
 impl Project {
     /// The project's language; a name that this version of the app does not know reads as PHP.
     #[must_use]
@@ -52,17 +67,9 @@ impl Project {
         format!("http://localhost:{}", self.port)
     }
 
-    /// The local domain: the name in lowercase letters, digits and dashes, then `.test`.
     #[must_use]
     pub fn domain(&self) -> String {
-        let label: String = self
-            .name
-            .to_lowercase()
-            .chars()
-            .map(|char| if char.is_ascii_alphanumeric() { char } else { '-' })
-            .collect();
-
-        format!("{}.test", label.trim_matches('-'))
+        domain_of(&self.name)
     }
 
     #[must_use]

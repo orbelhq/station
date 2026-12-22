@@ -18,6 +18,7 @@ fn project(name: &str, port: u16) -> Project {
 fn it_names_the_domain_after_the_project() {
     assert_eq!(project("shop", 8000).domain(), "shop.test");
     assert_eq!(project("My API_2", 8000).domain(), "my-api-2.test");
+    assert_eq!(project("__", 8000).domain(), "project.test");
 }
 
 #[test]

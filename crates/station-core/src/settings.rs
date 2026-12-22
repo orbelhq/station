@@ -2,6 +2,7 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
+use crate::saved::save;
 use crate::{Error, Result, PHP};
 
 /// The choices the person makes in the Settings window, saved in `settings.json`.
@@ -48,12 +49,6 @@ impl Settings {
             });
         }
 
-        if let Some(folder) = file.parent() {
-            std::fs::create_dir_all(folder)?;
-        }
-
-        std::fs::write(file, serde_json::to_string_pretty(self)?)?;
-
-        Ok(())
+        save(file, self)
     }
 }

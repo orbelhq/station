@@ -45,7 +45,10 @@
     >
       <Icon name={status === "running" ? "stop" : "play"} />
     </button>
-    <Menu label="More actions for {project.name}" items={projectMenu(project, () => show("project", project.name))} />
+    <Menu
+      label="More actions for {project.name}"
+      items={projectMenu(project, () => show("project", project.name, "logs"))}
+    />
   </span>
 </div>
 

@@ -31,7 +31,10 @@
       <span class="domain mono">{domain}</span>
     </span>
     <span class="above">
-      <Menu label="More actions for {project.name}" items={projectMenu(project, () => show("project", project.name))} />
+      <Menu
+        label="More actions for {project.name}"
+        items={projectMenu(project, () => show("project", project.name, "logs"))}
+      />
     </span>
   </div>
   <div class="chips">

@@ -34,6 +34,9 @@ pub enum Error {
     #[error("the local certificate authority could not be created: {0}")]
     Certificate(String),
 
+    #[error("the hosts file could not be read, so it stays as it is: {0}")]
+    Hosts(String),
+
     #[error("the administrator step did not finish: {0}")]
     Admin(String),
 

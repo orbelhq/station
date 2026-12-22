@@ -18,16 +18,26 @@
   const station = s.station;
   let lines = $state<api.LogLine[]>([]);
   let now = $state(Date.now());
-  let tab = $state<"overview" | "logs" | "settings">("overview");
+  let refreshing = false;
   let search = $state<HTMLInputElement>();
 
   const project = $derived(station.view === "project" ? s.current() : undefined);
   const welcome = $derived(station.loaded && station.projects.length === 0 && !station.creating);
 
+  // A refresh waits for the one before it: they pile up while the system asks for the administrator password.
   async function tick() {
     now = Date.now();
-    await s.refresh();
-    lines = project ? await api.logs(project.name) : [];
+
+    if (refreshing) return;
+
+    refreshing = true;
+
+    try {
+      await s.refresh();
+      lines = project ? await api.logs(project.name) : [];
+    } finally {
+      refreshing = false;
+    }
   }
 
   onMount(() => {
@@ -40,20 +50,19 @@
     api.onRuntimeProgress((version, received, total) => {
       station.downloads[version] = { received, total };
     });
+    api.onRuntimeEnded((version) => {
+      delete station.downloads[version];
+      s.refreshRuntimes();
+    });
+    api.onSettingsChanged((settings) => (station.settings = settings));
     tick();
     const timer = setInterval(tick, 1000);
 
     return () => clearInterval(timer);
   });
 
-  $effect(() => {
-    // A new page opens on its overview.
-    void station.selected;
-    tab = "overview";
-  });
-
   const keys = (event: KeyboardEvent) =>
-    shortcut(event, { project, search, create: () => (station.creating = true), logs: () => (tab = "logs") });
+    shortcut(event, { project, search, create: () => (station.creating = true), logs: () => (station.tab = "logs") });
 </script>
 
 <svelte:window onkeydown={settingsWindow ? undefined : keys} />
@@ -67,7 +76,7 @@
     <Sidebar bind:search />
     <main>
       {#if project}
-        <ProjectView {project} {lines} {now} bind:tab />
+        <ProjectView {project} {lines} {now} />
       {:else if station.view === "runtimes"}
         <RuntimesView />
       {:else}
