@@ -1,5 +1,7 @@
 use std::path::{Path, PathBuf};
 
+use crate::project::domain_of;
+use crate::saved::save;
 use crate::{Engine, Error, Language, Project, Result};
 
 /// The first port given to a project; each new project takes the next free one.
@@ -115,21 +117,16 @@ impl Registry {
     }
 
     fn save(&self) -> Result<()> {
-        if let Some(folder) = self.file.parent() {
-            std::fs::create_dir_all(folder)?;
-        }
-
-        std::fs::write(&self.file, serde_json::to_string_pretty(&self.projects)?)?;
-
-        Ok(())
+        save(&self.file, &self.projects)
     }
 
     fn free_name(&self, path: &Path) -> String {
         let base = path
             .file_name()
             .map_or_else(|| "project".to_owned(), |name| name.to_string_lossy().into_owned());
-        // One more candidate than there are projects: at least one of them is free.
-        let taken = |name: &str| self.projects.iter().any(|project| project.name == name);
+        // Two names may share a domain, such as `my_app` and `my-app`. One more candidate than there are projects: at
+        // least one of them is free.
+        let taken = |name: &str| self.projects.iter().any(|project| project.domain() == domain_of(name));
 
         (1..=self.projects.len() + 1)
             .map(|n| if n == 1 { base.clone() } else { format!("{base}-{n}") })

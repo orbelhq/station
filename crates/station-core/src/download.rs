@@ -1,7 +1,7 @@
 use std::fs::File;
 use std::io::{Read, Write};
-use std::path::Path;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
 use ureq::tls::{RootCerts, TlsConfig};
 
@@ -47,7 +47,7 @@ pub fn download(url: &str, target: &Path, progress: &Progress) -> Result<()> {
     let agent: ureq::Agent = ureq::Agent::config_builder().tls_config(tls).build().into();
     let mut response = agent.get(url).call().map_err(|error| failed(error.to_string()))?;
     let total = response.body().content_length();
-    let partial = target.with_extension("part");
+    let partial = partial(target);
     let copied = copy(&mut response.body_mut().as_reader(), &partial, total, progress);
 
     match copied {
@@ -62,6 +62,13 @@ pub fn download(url: &str, target: &Path, progress: &Progress) -> Result<()> {
             })
         }
     }
+}
+
+/// The file of one download: two PHP versions that install at once both download Composer, never into the same one.
+fn partial(target: &Path) -> PathBuf {
+    static NEXT: AtomicU64 = AtomicU64::new(0);
+
+    target.with_extension(format!("part{}", NEXT.fetch_add(1, Ordering::Relaxed)))
 }
 
 /// Copies `reader` into `path` chunk by chunk, reporting each chunk and stopping when the app cancels.
@@ -95,6 +102,14 @@ pub fn unzip(archive: &Path, folder: &Path) -> zip::result::ZipResult<()> {
 mod tests {
     use super::*;
     use std::sync::Mutex;
+
+    #[test]
+    fn it_gives_each_download_its_own_partial_file() {
+        let target = Path::new("/runtimes/composer.phar");
+
+        assert_ne!(partial(target), partial(target));
+        assert_eq!(partial(target).parent(), target.parent());
+    }
 
     #[test]
     fn it_reports_each_chunk_and_stops_when_cancelled() {

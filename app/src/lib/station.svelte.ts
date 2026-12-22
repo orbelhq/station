@@ -4,6 +4,7 @@ import { openUrl, revealItemInDir } from "@tauri-apps/plugin-opener";
 import * as api from "../api";
 
 export type View = "projects" | "project" | "runtimes";
+export type Tab = "overview" | "logs" | "settings";
 export type Filter = "all" | api.Status;
 
 export const station = $state({
@@ -19,6 +20,7 @@ export const station = $state({
   loaded: false,
   view: "projects" as View,
   selected: "",
+  tab: "overview" as Tab,
   query: "",
   filter: "all" as Filter,
   layout: "grid" as "grid" | "list",
@@ -55,9 +57,11 @@ export async function attempt(task: () => Promise<unknown>) {
   }
 }
 
-export function show(view: View, project = "") {
+// Opens a page; the one of a project opens on its overview unless another tab is asked.
+export function show(view: View, project = "", tab: Tab = "overview") {
   station.view = view;
   station.selected = project;
+  station.tab = tab;
 }
 
 export async function start(name: string) {

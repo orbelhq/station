@@ -2,7 +2,7 @@
 #![allow(clippy::needless_pass_by_value)]
 
 use std::path::PathBuf;
-use std::sync::{MutexGuard, PoisonError};
+use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use serde::Serialize;
 use station_core::{Engine, Language, LogLine, Project, ProjectState, Runtime, Settings, Station, LANGUAGES, PHP};
@@ -20,8 +20,15 @@ struct Step<'a> {
     step: &'a str,
 }
 
+/// The commands that call this run on another thread (`async`): the lock waits for the administrator password when a
+/// domain changes, and the window must stay alive meanwhile.
 pub fn station(app: &App) -> MutexGuard<'_, Station> {
-    app.station.lock().unwrap_or_else(PoisonError::into_inner)
+    lock(&app.station)
+}
+
+/// The value of a lock, even once a command that held it panicked.
+pub fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 pub fn text(error: station_core::Error) -> String {
@@ -33,12 +40,12 @@ pub fn languages() -> &'static [Language] {
     LANGUAGES
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn projects(app: State<'_, App>) -> Vec<ProjectState> {
     station(&app).projects()
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn add_project(app: State<'_, App>, path: PathBuf) -> Answer<Project> {
     station(&app).add(&path).map_err(text)
 }
@@ -74,7 +81,7 @@ pub fn create_project(handle: AppHandle, folder: PathBuf, name: String, version:
     create().map_err(text)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn remove_project(app: State<'_, App>, name: &str) -> Answer<()> {
     station(&app).remove(name).map_err(text)
 }
@@ -102,47 +109,47 @@ pub fn start_project(handle: AppHandle, name: String) -> Answer<()> {
     start().map_err(text)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn set_version(app: State<'_, App>, name: &str, version: &str) -> Answer<()> {
     station(&app).set_version(name, version).map_err(text)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn set_engine(app: State<'_, App>, name: &str, engine: Engine) -> Answer<()> {
     station(&app).set_engine(name, engine).map_err(text)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn stop_project(app: State<'_, App>, name: &str) {
     station(&app).stop(name);
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn logs(app: State<'_, App>, name: &str) -> Vec<LogLine> {
     station(&app).logs(name)
 }
 
 /// Writes the logs, as the window formats them, to the file the person chose.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn save_logs(path: PathBuf, text: &str) -> Answer<()> {
     std::fs::write(path, text).map_err(|error| error.to_string())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn open_in_editor(app: State<'_, App>, name: &str) -> Answer<()> {
     let project = station(&app).project(name).map_err(text)?;
 
     station_core::open_in_editor(&project.path).map_err(text)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn open_terminal(app: State<'_, App>, name: &str) -> Answer<()> {
     let project = station(&app).project(name).map_err(text)?;
 
     station_core::open_terminal(&project.path).map_err(text)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn domains_enabled(app: State<'_, App>) -> bool {
     station(&app).domains_enabled()
 }
@@ -161,19 +168,26 @@ pub fn enable_domains(handle: AppHandle) -> Answer<()> {
     enable().map_err(text)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn settings(app: State<'_, App>) -> Settings {
     station(&app).settings().clone()
 }
 
-/// Saves the settings and shows or hides the menu bar icon to match.
-#[tauri::command]
+/// Saves the settings, shows or hides the menu bar icon to match, and tells every window with a `settings-changed`
+/// event.
+#[tauri::command(async)]
 pub fn set_settings(handle: AppHandle, settings: Settings) -> Answer<()> {
+    station(&handle.state::<App>())
+        .set_settings(settings.clone())
+        .map_err(text)?;
+
     if let Some(tray) = handle.tray_by_id("main") {
         let _ = tray.set_visible(settings.menu_bar);
     }
 
-    station(&handle.state::<App>()).set_settings(settings).map_err(text)
+    let _ = handle.emit("settings-changed", settings);
+
+    Ok(())
 }
 
 /// Restarts the app on the version the updater installed; the exit stops every server first.

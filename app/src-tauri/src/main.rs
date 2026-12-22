@@ -18,11 +18,12 @@ use station_core::{Home, Station};
 use tauri::{Manager, RunEvent, WindowEvent};
 
 /// What every command can reach: the runtimes folder for slow work, the station behind a lock for quick work,
-/// and the cancel flag of each download in progress, by PHP version.
+/// and, by PHP version, the cancel flag of each download in progress and the lock that one install holds.
 pub struct App {
     runtimes: PathBuf,
     station: Mutex<Station>,
     downloads: Mutex<HashMap<String, Arc<AtomicBool>>>,
+    installs: Mutex<HashMap<String, Arc<Mutex<()>>>>,
 }
 
 fn main() {
@@ -38,6 +39,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         runtimes: home.runtimes(),
         station: Mutex::new(Station::open(&home)?),
         downloads: Mutex::default(),
+        installs: Mutex::default(),
     };
 
     tauri::Builder::default()

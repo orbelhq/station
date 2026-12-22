@@ -18,8 +18,7 @@
 
   async function install(version: string) {
     station.downloads[version] = { received: 0, total: null };
-    await attempt(() => api.installRuntime(version)).finally(() => delete station.downloads[version]);
-    await refreshRuntimes();
+    await attempt(() => api.installRuntime(version));
   }
 
   async function remove(version: string) {
@@ -40,7 +39,6 @@
     if (station.settings !== null) {
       const settings = { ...station.settings, version };
       await attempt(() => api.setSettings(settings));
-      station.settings = settings;
     }
   }
 

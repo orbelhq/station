@@ -29,6 +29,16 @@ All notable changes to Orbel Station are documented here. The format follows
 - Creating a project no longer stops on the skeleton's `post-root-package-install` script: the `php` command of
   the runtime drops the `-d` options that Composer puts before `@php` code, which FrankenPHP's PHP CLI refuses,
   and runtimes installed by 0.1.0 get the new command on their next use.
+- `/etc/hosts` is never replaced when it cannot be read: the setup of the `.test` domains stops with an error.
+- A project gets its line in `/etc/hosts` when its domain ends another one: `shop.test` was missed beside
+  `my-shop.test`. Two projects never share a domain: `my-app` beside `my_app` is `my-app-2`.
+- The window stays alive while the system asks for the administrator password or a server stops.
+- The logs go on after a line that is not UTF-8, which stopped them and could block the server.
+- Two projects that start at once download their PHP version once, and a crash while Station saves its
+  projects or its settings keeps the previous ones.
+- Runtimes page: a download that the start of a project began no longer shows for ever once it ended.
+- A setting changed in one window shows in the other, which no longer puts the previous ones back.
+- "See the logs" in the menu of a project opens its logs, not its overview.
 - **Use .test domains** works on macOS: the local authority is trusted in the user's session, which shows the
   system's password window, since macOS refuses to change trust settings from an administrator script.
 

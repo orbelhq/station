@@ -10,12 +10,7 @@
   import { browse, editor, show, station, terminal, toggle } from "./station.svelte";
   import Toolbar from "./Toolbar.svelte";
 
-  let {
-    project,
-    lines,
-    now,
-    tab = $bindable(),
-  }: { project: api.Project; lines: api.LogLine[]; now: number; tab: "overview" | "logs" | "settings" } = $props();
+  let { project, lines, now }: { project: api.Project; lines: api.LogLine[]; now: number } = $props();
 
   const status = $derived(statusOf(project));
   const errors = $derived(lines.filter((line) => line.level === "error").length);
@@ -30,7 +25,7 @@
 <Toolbar title={project.name} subtitle={project.url} back={() => show("projects")}>
   <Status {status} />
   <span class="separator"></span>
-  <Menu label="More actions" items={projectMenu(project, () => (tab = "logs"))} />
+  <Menu label="More actions" items={projectMenu(project, () => (station.tab = "logs"))} />
   <button
     class="btn"
     disabled={status === "starting"}
@@ -50,19 +45,23 @@
 </Toolbar>
 
 <div class="tabs" role="tablist" aria-label="Project">
-  <button role="tab" aria-selected={tab === "overview"} onclick={() => (tab = "overview")}>Overview</button>
-  <button role="tab" aria-selected={tab === "logs"} onclick={() => (tab = "logs")}>
+  <button role="tab" aria-selected={station.tab === "overview"} onclick={() => (station.tab = "overview")}>
+    Overview
+  </button>
+  <button role="tab" aria-selected={station.tab === "logs"} onclick={() => (station.tab = "logs")}>
     Logs{#if errors > 0}<span class="badge">{errors}</span>{/if}
   </button>
-  <button role="tab" aria-selected={tab === "settings"} onclick={() => (tab = "settings")}>Settings</button>
+  <button role="tab" aria-selected={station.tab === "settings"} onclick={() => (station.tab = "settings")}>
+    Settings
+  </button>
 </div>
 
-{#if tab !== "settings"}
+{#if station.tab !== "settings"}
   <div class="content">
-    {#if tab === "logs"}
+    {#if station.tab === "logs"}
       <Logs {project} {lines} />
     {:else}
-      <Logs {project} lines={lines.slice(-50)} seeAll={() => (tab = "logs")} />
+      <Logs {project} lines={lines.slice(-50)} seeAll={() => (station.tab = "logs")} />
     {/if}
     <aside class="panel" aria-label="Details">
       <div class="title">Details</div>

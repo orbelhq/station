@@ -24,9 +24,11 @@ The app is three layers, and a call always goes down them in this order:
 | `crates/station-core/src/download.rs` | Downloads with progress and cancel (`Progress`), and the Windows zip |
 | `crates/station-core/src/tools.rs` | `TOOLS`: Go, Rust and Docker, found in the `PATH` and their usual folders, with their version |
 | `crates/station-core/src/settings.rs` | `Settings`: the choices of the Settings window, in `settings.json` |
+| `crates/station-core/src/saved.rs` | `save`: writes a JSON file whole or not at all |
 | `crates/station-core/src/desktop.rs` | Opens a project in a code editor or a terminal |
 | `crates/station-core/src/server.rs` | `Server`: one running FrankenPHP or `docker compose` process and its logs |
-| `crates/station-core/src/domains.rs` | `Domains`: the `.test` proxy, its Caddyfile, the local authority and the hosts file block |
+| `crates/station-core/src/domains.rs` | `Domains`: the `.test` proxy, its Caddyfile and the local authority |
+| `crates/station-core/src/hosts.rs` | The hosts file: reads it and writes the block of Orbel Station |
 | `crates/station-core/src/admin.rs` | The steps the person approves: administrator scripts, and on macOS the trust of the local authority |
 | `crates/station-core/src/logs.rs` | `Logs`: the last lines of a process, each with its time and level |
 | `crates/station-core/src/home.rs` | `Home`: the paths under `~/.orbel/station` |
