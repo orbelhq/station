@@ -6,6 +6,9 @@ use serde::Serialize;
 use crate::logs::{now, LogLine};
 use crate::{Domains, Engine, Error, Home, Project, Registry, Result, Runtime, Server, Settings, PHP};
 
+/// The PHP versions that earlier versions of the app installed and that it no longer offers.
+const RETIRED_VERSIONS: [&str; 2] = ["8.2", "8.3"];
+
 /// A project as the app shows it.
 #[derive(Debug, Clone, Serialize)]
 pub struct ProjectState {
@@ -55,7 +58,14 @@ pub struct Station {
 
 impl Station {
     pub fn open(home: &Home) -> Result<Self> {
+        for version in RETIRED_VERSIONS {
+            // Files that stay only take space: no project runs on them any more.
+            let _ = Runtime::new(home.runtimes(), version).remove();
+        }
+
         let domains = Domains::new(home.domains());
+        // A failure leaves the domains off, and shows when the person turns them back on.
+        let _ = domains.retire_unlimited_authority();
         let frankenphp = Runtime::new(home.runtimes(), PHP.default_version).frankenphp();
         // A proxy that cannot start leaves the projects reachable on their ports.
         let proxy = domains.is_enabled().then(|| domains.proxy(&frankenphp).ok()).flatten();

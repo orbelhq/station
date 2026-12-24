@@ -27,7 +27,8 @@ The app is three layers, and a call always goes down them in this order:
 | `crates/station-core/src/saved.rs` | `save`: writes a JSON file whole or not at all |
 | `crates/station-core/src/desktop.rs` | Opens a project in a code editor or a terminal |
 | `crates/station-core/src/server.rs` | `Server`: one running FrankenPHP or `docker compose` process and its logs |
-| `crates/station-core/src/domains.rs` | `Domains`: the `.test` proxy, its Caddyfile and the local authority |
+| `crates/station-core/src/domains.rs` | `Domains`: the `.test` proxy, its Caddyfile and its setup |
+| `crates/station-core/src/authority.rs` | `Authority`: the local certificate authority, limited to web servers under `.test` |
 | `crates/station-core/src/hosts.rs` | The hosts file: reads it and writes the block of Orbel Station |
 | `crates/station-core/src/admin.rs` | The steps the person approves: administrator scripts, and on macOS the trust of the local authority |
 | `crates/station-core/src/logs.rs` | `Logs`: the last lines of a process, each with its time and level |
@@ -56,6 +57,8 @@ The app is three layers, and a call always goes down them in this order:
 
 - A PHP version: add it to the `versions` of `PHP` in `language.rs` and to both matrices of `runtimes.yml`, then run the
   `Runtimes` workflow so that its assets exist before the release.
+- Retire a PHP version: remove it from both, and add it to `RETIRED_VERSIONS` in `station.rs`. Its projects move to the
+  default version. Its assets stay in the `runtimes-v1` release, since earlier versions of the app download them.
 - An extension: add it to `PHP_EXTENSIONS` (Linux, macOS) and to the Windows `php.ini` list in `runtimes.yml`.
 
 Update this layout when a file is added, moved or changes role.

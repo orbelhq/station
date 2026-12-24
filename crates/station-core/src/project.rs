@@ -62,6 +62,14 @@ impl Project {
         Language::named(&self.language).unwrap_or(&PHP)
     }
 
+    /// Moves to the default version of its language from one that the app no longer offers. A project in a language
+    /// that this version of the app does not know keeps its version.
+    pub(crate) fn leave_retired_version(&mut self) {
+        if let Some(language) = Language::named(&self.language) {
+            self.version = language.offered(&self.version).to_owned();
+        }
+    }
+
     #[must_use]
     pub fn url(&self) -> String {
         format!("http://localhost:{}", self.port)

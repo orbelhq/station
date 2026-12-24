@@ -2,44 +2,69 @@ use std::fmt::Write;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use rcgen::{BasicConstraints, CertificateParams, DnType, IsCa, KeyPair, KeyUsagePurpose};
-
 use crate::admin::{run_as_admin, trust_as_user};
+use crate::authority::Authority;
 use crate::hosts::{gives, hosts, hosts_file, read_hosts};
-use crate::{Error, Project, Result, Server};
+use crate::{Project, Result, Server};
 
 /// Local domains: `https://<project>.test`, served by one FrankenPHP proxy on port 443 that forwards each
 /// domain to its project's port. The certificates come from a local authority that the system trusts.
 #[derive(Debug, Clone)]
 pub struct Domains {
     folder: PathBuf,
+    authority: Authority,
 }
 
 impl Domains {
     #[must_use]
     pub fn new(folder: impl Into<PathBuf>) -> Self {
-        Self { folder: folder.into() }
+        let folder = folder.into();
+
+        Self {
+            authority: Authority::new(&folder),
+            folder,
+        }
     }
 
-    /// Whether the domains were turned on: the proxy configuration exists once the setup succeeded.
+    /// Whether the domains were turned on: the proxy configuration exists once the setup succeeded. Those of version
+    /// 0.1.0 count as off, since their authority could sign for any domain.
     #[must_use]
     pub fn is_enabled(&self) -> bool {
-        self.caddyfile_path().is_file()
+        self.caddyfile_path().is_file() && !self.authority.is_unlimited()
+    }
+
+    /// Deletes what version 0.1.0 set up: its authority, and the certificates and keys that came from it. The domains
+    /// work again, with a limited authority, once the person turns them back on.
+    pub fn retire_unlimited_authority(&self) -> Result<()> {
+        if !self.authority.is_unlimited() {
+            return Ok(());
+        }
+
+        if self.caddyfile_path().is_file() {
+            std::fs::remove_file(self.caddyfile_path())?;
+        }
+
+        if self.data_path().is_dir() {
+            std::fs::remove_dir_all(self.data_path())?;
+        }
+
+        self.authority.delete_unlimited()
     }
 
     /// The one-time setup, behind a single administrator prompt: creates the local authority, has the
     /// system trust it, lets the proxy listen on port 443 and writes the projects' domains to `/etc/hosts`.
     pub fn enable(&self, frankenphp: &Path, projects: &[Project]) -> Result<()> {
         std::fs::create_dir_all(&self.folder)?;
-        self.create_authority()?;
+        self.retire_unlimited_authority()?;
+        self.authority.create()?;
         std::fs::write(self.hosts_path(), hosts(&read_hosts(&hosts_file())?, projects))?;
 
         if cfg!(target_os = "macos") {
-            trust_as_user(&self.certificate())?;
+            trust_as_user(&self.authority.certificate())?;
         }
 
         run_as_admin(&self.setup_script(frankenphp))?;
-        trust_for_browsers(&self.certificate());
+        trust_for_browsers(&self.authority.certificate());
         std::fs::write(self.caddyfile_path(), self.caddyfile(projects))?;
 
         Ok(())
@@ -73,10 +98,12 @@ impl Domains {
         let mut config = format!(
             "{{\n\tadmin off\n\tstorage file_system {}\n\tskip_install_trust\n\tauto_https disable_redirects\n\
              \tpki {{\n\t\tca local {{\n\t\t\tname \"Orbel Station\"\n\t\t\troot {{\n\t\t\t\tformat pem_file\n\
+             \t\t\t\tcert {}\n\t\t\t}}\n\t\t\tintermediate {{\n\t\t\t\tformat pem_file\n\
              \t\t\t\tcert {}\n\t\t\t\tkey {}\n\t\t\t}}\n\t\t}}\n\t}}\n}}\n",
-            quoted(self.folder.join("data")),
-            quoted(self.certificate()),
-            quoted(self.key()),
+            quoted(self.data_path()),
+            quoted(self.authority.certificate()),
+            quoted(self.authority.issuer_certificate()),
+            quoted(self.authority.issuer_key()),
         );
 
         for project in projects {
@@ -92,30 +119,8 @@ impl Domains {
         config
     }
 
-    fn create_authority(&self) -> Result<()> {
-        if self.certificate().is_file() {
-            return Ok(());
-        }
-
-        let failed = |error: rcgen::Error| Error::Certificate(error.to_string());
-        let key = KeyPair::generate().map_err(failed)?;
-        let mut params = CertificateParams::default();
-        params
-            .distinguished_name
-            .push(DnType::CommonName, "Orbel Station Local Authority");
-        params.is_ca = IsCa::Ca(BasicConstraints::Unconstrained);
-        params.key_usages = vec![KeyUsagePurpose::KeyCertSign, KeyUsagePurpose::CrlSign];
-        params.not_after = rcgen::date_time_ymd(2046, 1, 1);
-        let certificate = params.self_signed(&key).map_err(failed)?;
-
-        write_private(&self.key(), &key.serialize_pem())?;
-        std::fs::write(self.certificate(), certificate.pem())?;
-
-        Ok(())
-    }
-
     fn setup_script(&self, frankenphp: &Path) -> String {
-        let certificate = quote(&self.certificate());
+        let certificate = quote(&self.authority.certificate());
 
         if cfg!(windows) {
             return format!(
@@ -158,12 +163,9 @@ impl Domains {
         copy
     }
 
-    fn certificate(&self) -> PathBuf {
-        self.folder.join("authority.crt")
-    }
-
-    fn key(&self) -> PathBuf {
-        self.folder.join("authority.key")
+    /// Where the proxy keeps the certificates of the projects.
+    fn data_path(&self) -> PathBuf {
+        self.folder.join("data")
     }
 
     fn hosts_path(&self) -> PathBuf {
@@ -187,7 +189,7 @@ fn trust_for_browsers(certificate: &Path) {
         let _ = Command::new("certutil")
             .arg("-d")
             .arg(format!("sql:{}", store.display()))
-            .args(["-A", "-t", "C,,", "-n", "Orbel Station"])
+            .args(["-A", "-t", "C,,", "-n", "Orbel Station .test Authority"])
             .arg("-i")
             .arg(certificate)
             .output();
@@ -199,18 +201,6 @@ fn quote(path: &Path) -> String {
     let inner = if cfg!(windows) { "''" } else { "'\\''" };
 
     format!("'{}'", path.display().to_string().replace('\'', inner))
-}
-
-fn write_private(path: &Path, content: &str) -> Result<()> {
-    std::fs::write(path, content)?;
-
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600))?;
-    }
-
-    Ok(())
 }
 
 #[cfg(test)]

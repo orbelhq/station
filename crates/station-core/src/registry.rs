@@ -15,14 +15,17 @@ pub struct Registry {
 }
 
 impl Registry {
-    /// Reads the projects file, or starts an empty list when it does not exist yet.
+    /// Reads the projects file, or starts an empty list when it does not exist yet. A project on a version that the
+    /// app no longer offers, such as PHP 8.2, moves to the default one; the next change saves it.
     pub fn load(file: impl Into<PathBuf>) -> Result<Self> {
         let file = file.into();
-        let projects = match std::fs::read_to_string(&file) {
+        let mut projects: Vec<Project> = match std::fs::read_to_string(&file) {
             Ok(json) => serde_json::from_str(&json)?,
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => Vec::new(),
             Err(error) => return Err(error.into()),
         };
+
+        projects.iter_mut().for_each(Project::leave_retired_version);
 
         Ok(Self { file, projects })
     }

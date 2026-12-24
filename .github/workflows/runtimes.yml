@@ -51,7 +51,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        php: ['8.2', '8.3', '8.4', '8.5']
+        php: ['8.4', '8.5']
         system: [linux-x86_64, linux-aarch64, mac-arm64]
         include:
           - system: linux-x86_64
@@ -103,7 +103,6 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # FrankenPHP links on Windows only against the VS17 builds of PHP 8.4 and later.
         php: ['8.4', '8.5']
     env:
       # On Windows, FrankenPHP links the official thread-safe PHP build: the runtime is a zip of
