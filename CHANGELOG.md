@@ -10,6 +10,10 @@ All notable changes to Orbel Station are documented here. The format follows
 
 - The settings icon is a toothed gear: the previous one looked like a sun.
 
+### Fixed
+
+- The project cards keep their content inside in a small window: they take fewer columns instead of shrinking.
+
 ## [0.2.1] - 2026-12-24
 
 ### Fixed
