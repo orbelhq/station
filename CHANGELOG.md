@@ -6,6 +6,11 @@ All notable changes to Orbel Station are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- The app looks for a new version every 4 hours, and no longer only at its start. The settings have a
+  **Check for updates** button, and show what changed in the new version.
+
 ### Changed
 
 - The settings icon is a toothed gear: the previous one looked like a sun.
@@ -13,6 +18,8 @@ All notable changes to Orbel Station are documented here. The format follows
 ### Fixed
 
 - The project cards keep their content inside in a small window: they take fewer columns instead of shrinking.
+- Opening Orbel Station a second time brings back the window of the first one.
+- On Windows, the app no longer closes by itself to install an update: it waits for **Restart to update**.
 
 ## [0.2.1] - 2026-12-24
 

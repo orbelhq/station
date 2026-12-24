@@ -3,10 +3,10 @@
   import { disable, enable, isEnabled } from "@tauri-apps/plugin-autostart";
   import { open as pickFolder } from "@tauri-apps/plugin-dialog";
   import * as api from "../api";
-  import { home } from "./format";
+  import { home, plain } from "./format";
   import Icon from "./Icon.svelte";
   import type { IconName } from "./icons";
-  import { attempt, enableDomains, php, refresh, station } from "./station.svelte";
+  import { attempt, enableDomains, php, refresh, restart, station } from "./station.svelte";
 
   type Tab = "General" | "Domains" | "Updates";
   const tabs: [Tab, IconName][] = [
@@ -16,10 +16,12 @@
   ];
   let tab = $state<Tab>("General");
   let login = $state(false);
+  let checking = $state(false);
+  let upToDate = $state(false);
+  const idle = $derived(upToDate ? "Up to date" : "Looks for a new version every 4 hours");
 
   onMount(() => {
     isEnabled().then((enabled) => (login = enabled));
-    api.onUpdateReady((version) => (station.update = version));
   });
 
   async function change(patch: Partial<api.Settings>) {
@@ -33,6 +35,12 @@
   async function toggleLogin() {
     await attempt(() => (login ? disable() : enable()));
     login = await isEnabled();
+  }
+
+  async function check() {
+    [checking, upToDate] = [true, false];
+    await attempt(async () => (upToDate = (station.update = await api.checkUpdates()) === null));
+    checking = false;
   }
 
   async function choose() {
@@ -120,15 +128,23 @@
       <div class="group">
         <div class="row">
           <span class="label">
-            Orbel Station {station.version}<span class="hint">Updates download at start and apply on restart</span>
+            Orbel Station {station.version}<span class="hint">{station.update ? "A new version is ready" : idle}</span>
           </span>
           {#if station.update}
-            <button class="small-btn primary" onclick={api.restart}>Restart to update to {station.update}</button>
+            <button class="small-btn primary" onclick={restart}>Restart to update to {station.update.version}</button>
           {:else}
-            <span class="muted">Up to date</span>
+            <button class="small-btn" disabled={checking} onclick={check}>
+              {checking ? "Checking…" : "Check for updates"}
+            </button>
           {/if}
         </div>
       </div>
+      {#if station.update?.notes}
+        <div class="group notes">
+          <strong>What's new in {station.update.version}</strong>
+          <p>{plain(station.update.notes)}</p>
+        </div>
+      {/if}
     {/if}
   </div>
 </div>
@@ -208,6 +224,16 @@
 
   .row:last-child {
     border-bottom: 0;
+  }
+
+  .notes {
+    padding: 12px 16px;
+  }
+
+  .notes p {
+    margin: 4px 0 0;
+    color: var(--muted);
+    white-space: pre-line;
   }
 
   .label {

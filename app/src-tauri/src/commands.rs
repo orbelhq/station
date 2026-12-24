@@ -8,6 +8,7 @@ use serde::Serialize;
 use station_core::{Engine, Language, LogLine, Project, ProjectState, Runtime, Settings, Station, LANGUAGES, PHP};
 use tauri::{AppHandle, Emitter, Manager, State};
 
+use crate::updates::{self, Ready};
 use crate::{runtimes, App};
 
 /// Errors reach the interface as text, ready to show.
@@ -187,10 +188,26 @@ pub fn set_settings(handle: AppHandle, settings: Settings) -> Answer<()> {
     Ok(())
 }
 
-/// Restarts the app on the version the updater installed; the exit stops every server first.
+/// The newer version that a restart applies, for a window that opens after its `update-ready` event.
+#[tauri::command(async)]
+pub fn update(handle: AppHandle) -> Option<Ready> {
+    updates::ready(&handle)
+}
+
+/// Looks for a newer version now, and downloads it.
 #[tauri::command]
-pub fn restart(handle: AppHandle) {
-    handle.restart();
+pub async fn check_updates(handle: AppHandle) -> Answer<Option<Ready>> {
+    updates::look(&handle).await.map_err(|error| error.to_string())
+}
+
+/// Stops every server, then restarts the app on the newer version.
+#[tauri::command]
+pub async fn restart(handle: AppHandle) -> Answer<()> {
+    stop_all(&handle.state::<App>());
+    updates::install(&handle).await.map_err(|error| error.to_string())?;
+    handle.request_restart();
+
+    Ok(())
 }
 
 pub fn stop_all(app: &App) {

@@ -44,15 +44,18 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     };
 
     tauri::Builder::default()
+        // First, as the plugin asks: a second launch ends here, and brings back the window of the first one.
+        .plugin(tauri_plugin_single_instance::init(|app, _, _| tray::show(app)))
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_autostart::Builder::new().build())
         .manage(app)
+        .manage(updates::Updates::default())
         .setup(|app| {
             menu::build(app.handle())?;
             tray::build(app.handle())?;
-            updates::check(app.handle().clone());
+            updates::watch(app.handle().clone());
 
             Ok(())
         })
@@ -81,6 +84,8 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             commands::enable_domains,
             commands::settings,
             commands::set_settings,
+            commands::update,
+            commands::check_updates,
             commands::restart,
             runtimes::runtimes,
             runtimes::tools,
