@@ -9,13 +9,14 @@
   const order: CreateStep[] = ["runtime", "files", "start"];
   const index = $derived(order.indexOf(step));
   const download = $derived(station.downloads[version]);
+  const installed = $derived(station.runtimes.some((known) => known.version === version && known.installed));
   const ratio = $derived(download?.total ? download.received / download.total : 0);
   const percent = $derived(Math.round(((index + (index === 0 ? ratio : 0.5)) / order.length) * 100));
   const state = (at: number) => (at < index ? "done" : at === index ? "run" : "todo");
   const rows = $derived([
     {
       text: `PHP ${version}`,
-      detail: index > 0 ? "Ready" : download ? `Downloading · ${Math.round(ratio * 100)}%` : "Already installed",
+      detail: index > 0 ? "Ready" : installed ? "Already installed" : `Downloading · ${Math.round(ratio * 100)}%`,
     },
     { text: "Project files", detail: "Composer installs the Orbel skeleton and its packages" },
     { text: `Start on ${address}`, detail: "" },

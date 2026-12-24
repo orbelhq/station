@@ -41,6 +41,7 @@ The app is three layers, and a call always goes down them in this order:
 | `app/src-tauri/src/commands.rs` | One Tauri command per action, each a thin call to `Station` |
 | `app/src-tauri/src/runtimes.rs` | The commands of the Runtimes page; downloads send `runtime-progress` events and can be cancelled |
 | `app/src-tauri/src/settings.rs` | Opens the Settings window (⌘,) |
+| `app/src-tauri/src/menu.rs` | The Settings… item in the menu of the app, on macOS |
 | `app/src-tauri/src/tray.rs`, `updates.rs` | The menu bar icon; the update check at start |
 | `app/src/App.svelte`, `api.ts`, `app.css` | The window and its views, one function per command, the design tokens and shared controls |
 | `app/src/lib/station.svelte.ts` | The state of the window and the actions on projects, shared by every view |

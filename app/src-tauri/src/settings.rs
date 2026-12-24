@@ -3,8 +3,9 @@
 
 use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder};
 
-/// Opens the Settings window, or brings it forward when it is open already.
-#[tauri::command]
+/// Opens the Settings window, or brings it forward when it is open already. On Windows, a window created on the main
+/// thread blocks the app, so the command runs on another one (`async`).
+#[tauri::command(async)]
 pub fn open_settings(handle: AppHandle) -> Result<(), String> {
     if let Some(window) = handle.get_webview_window("settings") {
         return window.set_focus().map_err(|error| error.to_string());
