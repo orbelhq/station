@@ -102,3 +102,21 @@ fn it_keeps_its_key_from_other_accounts_even_over_an_open_file() {
     let mode = std::fs::metadata(authority.issuer_key()).unwrap().permissions().mode();
     assert_eq!(mode & 0o777, 0o600);
 }
+
+#[test]
+fn it_starts_again_when_the_key_of_the_issuer_is_missing() {
+    let dir = TempDir::new().unwrap();
+    let authority = Authority::new(dir.path());
+    std::fs::write(
+        authority.certificate(),
+        "the authority of 0.1.0, its key deleted by hand",
+    )
+    .unwrap();
+
+    authority.create().unwrap();
+
+    assert_eq!(
+        verdict(&authority, SanType::DnsName("shop.test".try_into().unwrap())).unwrap(),
+        Ok(())
+    );
+}

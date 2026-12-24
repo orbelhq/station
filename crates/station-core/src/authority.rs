@@ -41,7 +41,7 @@ impl Authority {
     /// Creates the authority and its issuer once. The certificate of the authority comes last: it is there only when
     /// the rest is.
     pub fn create(&self) -> Result<()> {
-        if self.certificate().is_file() {
+        if self.certificate().is_file() && self.issuer_key().is_file() {
             return Ok(());
         }
 

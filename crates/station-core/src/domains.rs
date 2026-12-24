@@ -7,6 +7,9 @@ use crate::authority::Authority;
 use crate::hosts::{gives, hosts, hosts_file, read_hosts};
 use crate::{Project, Result, Server};
 
+/// The name of the authority of version 0.1.0, which the system stops trusting when the domains are turned back on.
+const UNLIMITED_AUTHORITY: &str = "Orbel Station Local Authority";
+
 /// Local domains: `https://<project>.test`, served by one FrankenPHP proxy on port 443 that forwards each
 /// domain to its project's port. The certificates come from a local authority that the system trusts.
 #[derive(Debug, Clone)]
@@ -124,7 +127,8 @@ impl Domains {
 
         if cfg!(windows) {
             return format!(
-                "certutil -addstore -f Root {certificate}\nif ($LASTEXITCODE) {{ exit 1 }}\n{}",
+                "certutil -delstore Root '{UNLIMITED_AUTHORITY}'\n\
+                 certutil -addstore -f Root {certificate}\nif ($LASTEXITCODE) {{ exit 1 }}\n{}",
                 self.hosts_script()
             );
         }
@@ -185,10 +189,14 @@ fn trust_for_browsers(certificate: &Path) {
     let store = Path::new(&home).join(".pki").join("nssdb");
 
     if cfg!(target_os = "linux") && store.is_dir() {
+        let database = format!("sql:{}", store.display());
+        // Version 0.1.0 added its authority, which could sign for any domain, as "Orbel Station".
+        let _ = Command::new("certutil")
+            .args(["-D", "-d", &database, "-n", "Orbel Station"])
+            .output();
         // Without certutil the browsers show a warning once; the domains still work.
         let _ = Command::new("certutil")
-            .arg("-d")
-            .arg(format!("sql:{}", store.display()))
+            .args(["-d", &database])
             .args(["-A", "-t", "C,,", "-n", "Orbel Station .test Authority"])
             .arg("-i")
             .arg(certificate)
