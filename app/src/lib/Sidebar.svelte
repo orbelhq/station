@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { restart } from "../api";
+  import { openSettings, restart } from "../api";
   import mark from "../mark.svg?raw";
   import Icon from "./Icon.svelte";
   import { show, station } from "./station.svelte";
@@ -49,6 +49,9 @@
         >
       {/if}
     </span>
+    <button class="gear" title="Settings (⌘,)" aria-label="Settings" onclick={openSettings}>
+      <Icon name="gear" size={18} />
+    </button>
   </footer>
 </aside>
 
@@ -147,6 +150,24 @@
     display: flex;
     flex-direction: column;
     min-width: 0;
+  }
+
+  .gear {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    margin-left: auto;
+    border: 0;
+    border-radius: 6px;
+    background: none;
+    color: var(--muted);
+  }
+
+  .gear:hover {
+    background: var(--hover);
+    color: var(--ink);
   }
 
   .about strong {

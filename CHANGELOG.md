@@ -20,6 +20,7 @@ All notable changes to Orbel Station are documented here. The format follows
   Docker found on the computer.
 - Settings window (⌘,): open at login, menu bar icon, PHP version and folder of new projects, `.test` domains,
   updates.
+- The settings open from the sidebar, the menu bar icon and, on macOS, the menu of the app, not only with ⌘,.
 - A first-launch screen, and a macOS window with the traffic lights in the sidebar.
 
 ### Changed

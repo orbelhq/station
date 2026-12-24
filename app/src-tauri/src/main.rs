@@ -4,6 +4,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod commands;
+mod menu;
 mod runtimes;
 mod settings;
 mod tray;
@@ -49,6 +50,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         .plugin(tauri_plugin_autostart::Builder::new().build())
         .manage(app)
         .setup(|app| {
+            menu::build(app.handle())?;
             tray::build(app.handle())?;
             updates::check(app.handle().clone());
 
