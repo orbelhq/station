@@ -6,6 +6,23 @@ All notable changes to Orbel Station are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-24
+
+### Added
+
+- The app looks for a new version every 4 hours, and no longer only at its start. The settings have a
+  **Check for updates** button, and show what changed in the new version.
+
+### Changed
+
+- The settings icon is a toothed gear: the previous one looked like a sun.
+
+### Fixed
+
+- The project cards keep their content inside in a small window: they take fewer columns instead of shrinking.
+- Opening Orbel Station a second time brings back the window of the first one.
+- On Windows, the app no longer closes by itself to install an update: it waits for **Restart to update**.
+
 ## [0.2.1] - 2026-12-24
 
 ### Fixed
@@ -105,7 +122,8 @@ All notable changes to Orbel Station are documented here. The format follows
 - The first start downloads the static FrankenPHP runtime and Composer into `~/.orbel/station/runtimes`:
   nothing else to install.
 
-[Unreleased]: https://github.com/orbelhq/station/compare/v0.2.1...HEAD
+[Unreleased]: https://github.com/orbelhq/station/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/orbelhq/station/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/orbelhq/station/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/orbelhq/station/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/orbelhq/station/releases/tag/v0.1.0

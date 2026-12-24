@@ -46,7 +46,8 @@
     getVersion().then((version) => (station.version = version));
     homeDir().then((folder) => (station.home = folder.replace(/[\\/]$/, "")));
     s.refreshRuntimes();
-    api.onUpdateReady((version) => (station.update = version));
+    api.onUpdateReady((update) => (station.update = update));
+    api.update().then((update) => (station.update ??= update));
     api.onRuntimeProgress((version, received, total) => {
       station.downloads[version] = { received, total };
     });

@@ -58,6 +58,12 @@ export interface Settings {
   menu_bar: boolean;
 }
 
+// A newer version that a restart applies, with its release notes in Markdown.
+export interface Update {
+  version: string;
+  notes: string;
+}
+
 // The steps of a project's creation, in order.
 export type CreateStep = "runtime" | "files" | "start";
 
@@ -85,11 +91,13 @@ export const installRuntime = (version: string) => invoke("install_runtime", { v
 export const cancelInstall = (version: string) => invoke("cancel_install", { version });
 export const removeRuntime = (version: string) => invoke("remove_runtime", { version });
 export const openSettings = () => invoke("open_settings");
+export const update = () => invoke<Update | null>("update");
+export const checkUpdates = () => invoke<Update | null>("check_updates");
 export const restart = () => invoke("restart");
 
-// Fires once a newer version is installed; it takes effect after a restart.
-export const onUpdateReady = (show: (version: string) => void) =>
-  listen<string>("update-ready", (event) => show(event.payload));
+// Fires once a newer version is downloaded; it takes effect after a restart.
+export const onUpdateReady = (show: (update: Update) => void) =>
+  listen<Update>("update-ready", (event) => show(event.payload));
 
 // Fires as a PHP version downloads, with the bytes received and the total size when known.
 export const onRuntimeProgress = (show: (version: string, received: number, total: number | null) => void) =>
