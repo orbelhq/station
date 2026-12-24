@@ -6,6 +6,11 @@ All notable changes to Orbel Station are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- The macOS app carries a complete signature: macOS found the previous one invalid. Apple has not verified the app
+  yet, so the README tells how to allow its first start.
+
 ## [0.2.0] - 2026-12-24
 
 ### Added

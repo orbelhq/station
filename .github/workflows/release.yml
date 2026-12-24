@@ -55,7 +55,7 @@ jobs:
       - name: Install the interface dependencies
         run: npm --prefix app ci
 
-      # Signing turns on by itself once the Apple secrets exist; until then macOS builds are unsigned.
+      # Signing turns on by itself once the Apple secrets exist; until then the signature is ad hoc.
       - name: Sign for macOS when the Apple certificate is set
         if: runner.os == 'macOS'
         env:

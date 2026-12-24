@@ -32,6 +32,9 @@ Download the installer of your system from the
 | Linux (x86_64) | `.AppImage` or `.deb` |
 | Windows (x86_64) | `-setup.exe` |
 
+Apple has not verified the app yet, so macOS stops its first start. Choose **Done** in that message, not
+**Move to Trash**, open **System Settings > Privacy & Security**, then choose **Open Anyway** next to Orbel Station.
+
 The app then finds its next versions by itself, at its start.
 
 ## Using the App
