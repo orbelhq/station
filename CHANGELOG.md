@@ -33,6 +33,8 @@ All notable changes to Orbel Station are documented here. The format follows
 
 ### Security
 
+- The Windows runtime is unpacked with `zip` 9.10, whose earlier versions could write outside the target folder when an
+  archive was crafted for it. The archives of Orbel Station, downloaded from its own releases, are not.
 - The local certificate authority is limited to web servers under `.test`. The one of 0.1.0 could sign a certificate
   for any domain, and its key stayed on the computer, readable by other accounts for a moment at its creation. The new
   key is never written; only its issuer's is, with the same limits and readable by its owner alone from the start.

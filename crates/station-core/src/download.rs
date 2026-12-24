@@ -112,6 +112,29 @@ mod tests {
     }
 
     #[test]
+    fn it_unpacks_an_archive_only_inside_its_folder() {
+        let dir = tempfile::TempDir::new().unwrap();
+        let (archive, folder) = (dir.path().join("runtime.zip"), dir.path().join("php8.4"));
+        let pack = |name: &str| {
+            let mut writer = zip::ZipWriter::new(File::create(&archive).unwrap());
+            writer
+                .start_file(name, zip::write::SimpleFileOptions::default())
+                .unwrap();
+            writer.write_all(b"content").unwrap();
+            writer.finish().unwrap();
+        };
+
+        pack("ext/php_intl.dll");
+        unzip(&archive, &folder).unwrap();
+        pack("../outside.dll");
+        // Refused or kept inside: either way, nothing lands beside the folder.
+        let _ = unzip(&archive, &folder);
+
+        assert_eq!(std::fs::read(folder.join("ext/php_intl.dll")).unwrap(), b"content");
+        assert!(!dir.path().join("outside.dll").exists());
+    }
+
+    #[test]
     fn it_reports_each_chunk_and_stops_when_cancelled() {
         let dir = tempfile::TempDir::new().unwrap();
         let target = dir.path().join("file");
