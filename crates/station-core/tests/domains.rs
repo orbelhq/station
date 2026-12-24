@@ -45,7 +45,16 @@ fn it_forwards_each_domain_to_its_project_port() {
         "root {\n\t\t\t\tformat pem_file\n\t\t\t\tcert \"/home/me/.orbel/station/domains/authority.crt\"\n\t\t\t}"
     ));
     assert!(config.contains("key \"/home/me/.orbel/station/domains/issuer.key\""));
-    assert!(config.contains("shop.test {\n\ttls internal\n\treverse_proxy 127.0.0.1:8000\n}"));
-    assert!(config.contains("blog.test {\n\ttls internal\n\treverse_proxy 127.0.0.1:8001\n}"));
+    assert!(config.contains(
+        "shop.test {
+"
+    ));
+    assert!(config.contains("reverse_proxy 127.0.0.1:8000 {"));
+    assert!(config.contains(
+        "blog.test {
+"
+    ));
+    assert!(config.contains("reverse_proxy 127.0.0.1:8001 {"));
+    assert_eq!(config.matches("abort @outside").count(), 2);
     assert!(!domains.is_enabled());
 }
