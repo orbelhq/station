@@ -6,6 +6,8 @@ All notable changes to Orbel Station are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-24
+
 ### Added
 
 - Projects page: a card for each project (status, PHP version, engine, port, uptime or last run, start and stop),
@@ -89,5 +91,6 @@ All notable changes to Orbel Station are documented here. The format follows
 - The first start downloads the static FrankenPHP runtime and Composer into `~/.orbel/station/runtimes`:
   nothing else to install.
 
-[Unreleased]: https://github.com/orbelhq/station/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/orbelhq/station/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/orbelhq/station/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/orbelhq/station/releases/tag/v0.1.0
