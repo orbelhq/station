@@ -41,5 +41,16 @@ ships a fix.
 3. Read the draft and publish it: installed apps find the new version at their next start.
 
 The workflow needs the `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` secrets, which sign
-the updates; its public key is in `tauri.conf.json`. With the `APPLE_*` secrets, it also signs and notarizes the
-macOS app.
+the updates; its public key is in `tauri.conf.json`.
+
+It signs and notarizes the macOS app with these secrets, and the macOS job stops before the build when one is missing.
+If that job fails, do not publish the draft: Macs refuse to open an app that is not notarized.
+
+| Secret | Value |
+| --- | --- |
+| `APPLE_CERTIFICATE` | The "Developer ID Application" certificate and its private key: a `.p12` file, in base64 |
+| `APPLE_CERTIFICATE_PASSWORD` | The password of the `.p12` file |
+| `APPLE_SIGNING_IDENTITY` | The full name of the certificate: `Developer ID Application: <name> (<team ID>)` |
+| `APPLE_ID` | The email address of the Apple Developer account |
+| `APPLE_PASSWORD` | An app-specific password of that account, from [account.apple.com](https://account.apple.com) |
+| `APPLE_TEAM_ID` | The team ID of that account |
