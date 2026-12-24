@@ -59,7 +59,7 @@ export interface Settings {
 }
 
 // The steps of a project's creation, in order.
-export type CreateStep = "runtime" | "files" | "dependencies" | "start";
+export type CreateStep = "runtime" | "files" | "start";
 
 export const languages = () => invoke<Language[]>("languages");
 export const projects = () => invoke<Project[]>("projects");

@@ -46,9 +46,8 @@
       <button class="btn primary" title="New project (⌘N)" onclick={create}>
         <Icon name="plus" />Create my first project
       </button>
-      {#if station.domains}
-        <button class="btn" title="Open a folder (⌘O)" onclick={openFolder}><Icon name="folder" />Open a folder</button>
-      {:else}
+      <button class="btn" title="Open a folder (⌘O)" onclick={openFolder}><Icon name="folder" />Open a folder</button>
+      {#if !station.domains}
         <button class="btn" onclick={enableDomains}><Icon name="globe" />Use .test domains</button>
       {/if}
     </div>
@@ -148,6 +147,7 @@
 
   .buttons {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 16px;
   }
