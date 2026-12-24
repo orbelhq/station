@@ -52,3 +52,13 @@ fn show(app: &AppHandle) {
         let _ = window.set_focus();
     }
 }
+
+/// Brings the main window back once it was closed; one that shows stays where it is, behind the settings or not.
+#[cfg(target_os = "macos")]
+pub fn reopen(app: &AppHandle) {
+    let hidden = |window: tauri::WebviewWindow| !window.is_visible().unwrap_or(false);
+
+    if app.get_webview_window("main").is_some_and(hidden) {
+        show(app);
+    }
+}

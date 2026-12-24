@@ -90,10 +90,12 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             settings::open_settings,
         ])
         .build(tauri::generate_context!())?
-        .run(|handle, event| {
-            if let RunEvent::Exit = event {
-                commands::stop_all(&handle.state::<App>());
-            }
+        .run(|handle, event| match event {
+            RunEvent::Exit => commands::stop_all(&handle.state::<App>()),
+            // A click on the Dock icon, or a second launch.
+            #[cfg(target_os = "macos")]
+            RunEvent::Reopen { .. } => tray::reopen(handle),
+            _ => {}
         });
 
     Ok(())

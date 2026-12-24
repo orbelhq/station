@@ -49,6 +49,7 @@ All notable changes to Orbel Station are documented here. The format follows
 
 - Creating a project works with the current skeleton, whose `orbel ai install` script needs the dependencies: Composer
   installs them in the same step. A creation that fails leaves no folder behind, so "Try again" works.
+- On macOS, the icon in the Dock brings the main window back once it was closed.
 - The first-launch screen always shows **Open a folder**, not only once the `.test` domains are on.
 - Creating a project no longer stops on the skeleton's `post-root-package-install` script: the `php` command of
   the runtime drops the `-d` options that Composer puts before `@php` code, which FrankenPHP's PHP CLI refuses,
