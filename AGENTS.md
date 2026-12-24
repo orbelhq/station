@@ -47,6 +47,7 @@ The app is three layers, and a call always goes down them in this order:
 | `app/src/lib/station.svelte.ts` | The state of the window and the actions on projects, shared by every view |
 | `app/src/lib/*.svelte` | One file per part of the window: `Sidebar`, `ProjectsView`, `ProjectView`, `NewProject`, `RuntimesView`... |
 | `xtask` | `cargo xtask check` |
+| `.github/workflows/release.yml` | Builds a new version from `main` into a draft release; `.github/scripts/draft-release.sh` writes that draft |
 | `.github/workflows/runtimes.yml` | Builds the PHP runtimes (version × system) into the `runtimes-v1` release |
 
 ## Add an action to the app
@@ -78,4 +79,5 @@ Update this layout when a file is added, moved or changes role.
   Sizes follow the macOS layout of the app: 32 px controls, 52 px toolbars, 24 px vertical and 32 px side margins.
 - Keep it small: no feature, option or dependency that nobody uses yet.
 - Code, comments and messages in English. Commits follow Conventional Commits.
-- A pull request holds exactly one commit; it targets the default branch `0.x`.
+- A pull request holds exactly one commit and targets `develop`, the default branch. `main` holds what is published:
+  only a release, or an urgent fix, targets it.

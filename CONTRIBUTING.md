@@ -1,6 +1,6 @@
 # Contributing to Orbel Station
 
-Thank you for helping. Work on your own fork, one branch per change, from the default branch `0.x`.
+Thank you for helping. Work on your own fork, one branch per change, from the default branch `develop`.
 [AGENTS.md](AGENTS.md) shows where each part of the app lives and how to extend it.
 
 ```bash
@@ -20,7 +20,7 @@ git commit -s -m "fix(core): reuse the port of a removed project"
 ## Commits
 
 A pull request holds exactly one commit, following Conventional Commits. The `Single commit` check
-enforces it, and pull requests are merged with "Squash and merge".
+enforces it, and pull requests are merged into `develop` with "Squash and merge".
 
 New features start as an issue titled `RFC: ...` in the [core repository](https://github.com/orbelhq/php-framework/issues).
 
@@ -34,13 +34,22 @@ ships a fix.
 
 ## Releasing
 
-1. Move the `Unreleased` entries of [CHANGELOG.md](CHANGELOG.md) under the new version, and set that version in
-   `Cargo.toml` and `app/src-tauri/tauri.conf.json`.
-2. Push the tag `vX.Y.Z` on `0.x`. The [`Release` workflow](.github/workflows/release.yml) builds the installers
-   and the update files into a draft release.
-3. Read the draft and publish it: installed apps find the new version at their next start.
+`develop` receives the work, and `main` holds what is published.
 
-The workflow needs the `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` secrets, which sign
+1. In a pull request to `develop`, move the `Unreleased` entries of [CHANGELOG.md](CHANGELOG.md) under the new version,
+   and set that version in `Cargo.toml`, `app/package.json` and `app/src-tauri/tauri.conf.json`.
+2. Open a pull request from `develop` to `main`, and merge it with "Create a merge commit". The
+   [`Release` workflow](.github/workflows/release.yml) builds the installers and the update files into a draft release,
+   with the notes of the changelog. A version that is already published builds nothing.
+3. Read the draft and publish it: GitHub creates the tag `vX.Y.Z`, and installed apps find the new version.
+
+If a build fails, run its failed jobs again from the Actions tab: they fill the same draft from the same code.
+
+An urgent fix branches from `main` and targets it, with a new version. Then merge `main` back into `develop` through a
+pull request, so that the next release keeps the fix.
+
+The secrets belong to the `release` environment of the repository, which only `main` can use. The workflow needs the
+`TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` secrets, which sign
 the updates; its public key is in `tauri.conf.json`.
 
 It signs and notarizes the macOS app with these secrets, and the macOS job stops before the build when one is missing.

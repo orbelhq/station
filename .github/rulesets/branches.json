@@ -1,5 +1,5 @@
 {
-  "name": "Protect main and release branches",
+  "name": "Protect develop",
   "target": "branch",
   "enforcement": "active",
   "bypass_actors": [
@@ -13,7 +13,7 @@
     "ref_name": {
       "include": [
         "~DEFAULT_BRANCH",
-        "refs/heads/main",
+        "refs/heads/develop",
         "refs/heads/*.x"
       ],
       "exclude": []
