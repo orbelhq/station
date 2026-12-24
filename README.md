@@ -24,7 +24,7 @@ browser. There is nothing else to install: no PHP, no Composer, no Docker.
 ## Installation
 
 Download the installer of your system from the
-[release 0.1.0](https://github.com/orbelhq/station/releases/tag/v0.1.0):
+[latest release](https://github.com/orbelhq/station/releases/latest):
 
 | System | File |
 | --- | --- |
