@@ -6,7 +6,7 @@
   let { name, version, step, address }: { name: string; version: string; step: CreateStep; address: string } =
     $props();
 
-  const order: CreateStep[] = ["runtime", "files", "dependencies", "start"];
+  const order: CreateStep[] = ["runtime", "files", "start"];
   const index = $derived(order.indexOf(step));
   const download = $derived(station.downloads[version]);
   const ratio = $derived(download?.total ? download.received / download.total : 0);
@@ -17,8 +17,7 @@
       text: `PHP ${version}`,
       detail: index > 0 ? "Ready" : download ? `Downloading · ${Math.round(ratio * 100)}%` : "Already installed",
     },
-    { text: "Project files", detail: "From the Orbel skeleton" },
-    { text: "Dependencies", detail: "Composer installs the packages" },
+    { text: "Project files", detail: "Composer installs the Orbel skeleton and its packages" },
     { text: `Start on ${address}`, detail: "" },
   ]);
 </script>

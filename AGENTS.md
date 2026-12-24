@@ -21,6 +21,7 @@ The app is three layers, and a call always goes down them in this order:
 | `crates/station-core/src/project.rs` | `Project` and `Engine` (Native or Capsule): URL, `.test` domain, `vendor/` and `compose.yaml` checks |
 | `crates/station-core/src/language.rs` | `Language` and `LANGUAGES`: per language, its manifest, framework package and versions |
 | `crates/station-core/src/runtime.rs` | `Runtime`: installs, removes and reads the exact version of FrankenPHP and Composer for one PHP version |
+| `crates/station-core/src/composer.rs` | Composer run with the PHP of a `Runtime`: creates a project, installs its dependencies |
 | `crates/station-core/src/download.rs` | Downloads with progress and cancel (`Progress`), and the Windows zip |
 | `crates/station-core/src/tools.rs` | `TOOLS`: Go, Rust and Docker, found in the `PATH` and their usual folders, with their version |
 | `crates/station-core/src/settings.rs` | `Settings`: the choices of the Settings window, in `settings.json` |

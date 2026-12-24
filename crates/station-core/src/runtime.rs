@@ -1,4 +1,3 @@
-use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
 use crate::download::{download, unzip, Progress};
@@ -137,46 +136,16 @@ impl Runtime {
         make_executable(&self.php())
     }
 
-    /// Runs `composer <args>` in `folder` with the runtime's own PHP and waits for it.
-    pub fn composer_run(&self, folder: &Path, args: &[&str]) -> Result<()> {
-        let output = command(self.php())
-            .arg(self.composer())
-            .args(args)
-            .arg("--no-interaction")
-            .env("PHP_BINARY", self.php())
-            .env("PHPRC", self.ini_folder())
-            .env("PATH", self.path_with_php())
-            .current_dir(folder)
-            .output()?;
-
-        if output.status.success() {
-            return Ok(());
-        }
-
-        Err(Error::Composer {
-            command: args.join(" "),
-            output: String::from_utf8_lossy(&output.stderr).trim().to_owned(),
-        })
-    }
-
-    fn dir(&self) -> PathBuf {
+    pub(crate) fn dir(&self) -> PathBuf {
         self.root.join(format!("{}{}", crate::PHP.name, self.php))
     }
 
-    fn composer(&self) -> PathBuf {
+    pub(crate) fn composer(&self) -> PathBuf {
         self.root.join("composer.phar")
     }
 
-    fn php(&self) -> PathBuf {
+    pub(crate) fn php(&self) -> PathBuf {
         self.dir().join(executable("php"))
-    }
-
-    /// The system `PATH` with the runtime folder first, so that `php` names the runtime's PHP.
-    fn path_with_php(&self) -> OsString {
-        let system = std::env::var_os("PATH").unwrap_or_default();
-        let folders = std::iter::once(self.dir()).chain(std::env::split_paths(&system));
-
-        std::env::join_paths(folders).unwrap_or(system)
     }
 }
 
@@ -208,7 +177,7 @@ fn executable(name: &str) -> String {
 }
 
 #[cfg(unix)]
-fn make_executable(path: &Path) -> Result<()> {
+pub(crate) fn make_executable(path: &Path) -> Result<()> {
     use std::os::unix::fs::PermissionsExt;
 
     std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755))?;

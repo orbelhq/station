@@ -30,7 +30,7 @@
   const subtitle = $derived(
     {
       form: "An Orbel API, ready to run. Nothing else to install.",
-      run: `Step ${["runtime", "files", "dependencies", "start"].indexOf(step) + 1} of 4`,
+      run: `Step ${["runtime", "files", "start"].indexOf(step) + 1} of 3`,
       done: "Your API is in orbit.",
       error: `${name} was not created completely.`,
     }[phase],

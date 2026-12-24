@@ -64,10 +64,7 @@ pub fn create_project(handle: AppHandle, folder: PathBuf, name: String, version:
         step("runtime");
         runtimes::install(&handle, &runtime, &version)?;
         step("files");
-        std::fs::create_dir_all(&folder)?;
-        runtime.composer_run(&folder, &["create-project", "--no-install", "orbel/php", &name])?;
-        step("dependencies");
-        runtime.composer_run(&folder.join(&name), &["install"])?;
+        runtime.create_project(&folder, &name)?;
         step("start");
 
         let mut station = station(&app);

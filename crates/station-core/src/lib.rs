@@ -4,6 +4,7 @@
 
 mod admin;
 mod authority;
+mod composer;
 mod desktop;
 mod domains;
 mod download;
