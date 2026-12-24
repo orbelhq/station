@@ -229,19 +229,19 @@ mod tests {
 
     #[test]
     fn it_names_the_release_asset_of_each_supported_system() {
-        let asset = |os, arch| asset_name(os, arch, "8.3");
+        let asset = |os, arch| asset_name(os, arch, "8.5");
 
         assert_eq!(
             asset("macos", "aarch64").as_deref(),
-            Some("frankenphp-php8.3-mac-arm64")
+            Some("frankenphp-php8.5-mac-arm64")
         );
         assert_eq!(
             asset("linux", "x86_64").as_deref(),
-            Some("frankenphp-php8.3-linux-x86_64")
+            Some("frankenphp-php8.5-linux-x86_64")
         );
         assert_eq!(
             asset("windows", "x86_64").as_deref(),
-            Some("frankenphp-php8.3-windows-x86_64.zip")
+            Some("frankenphp-php8.5-windows-x86_64.zip")
         );
         assert_eq!(asset("windows", "aarch64"), None);
         assert_eq!(asset("macos", "x86_64"), None);

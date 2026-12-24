@@ -36,8 +36,9 @@ All notable changes to Orbel Station are documented here. The format follows
 - The local certificate authority is limited to web servers under `.test`. The one of 0.1.0 could sign a certificate
   for any domain, and its key stayed on the computer, readable by other accounts for a moment at its creation. The new
   key is never written; only its issuer's is, with the same limits and readable by its owner alone from the start.
-- The first start deletes the authority key of 0.1.0. The system may still list "Orbel Station Local Authority" among
-  its trusted certificates: nothing can sign with it any more, and it can be removed there.
+- The first start deletes the authority of 0.1.0 and its key. On Linux and Windows, turning the domains back on also
+  removes it from the trusted certificates. If you do not turn them back on, or on macOS, remove "Orbel Station Local
+  Authority" there yourself: a copy of its key, if anyone made one, would still be trusted.
 
 ### Fixed
 
