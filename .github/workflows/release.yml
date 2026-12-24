@@ -55,8 +55,8 @@ jobs:
       - name: Install the interface dependencies
         run: npm --prefix app ci
 
-      # Signing turns on by itself once the Apple secrets exist; until then macOS builds are unsigned.
-      - name: Sign for macOS when the Apple certificate is set
+      # Stops before the build when a secret is missing: an unsigned app never reaches the draft release.
+      - name: Read the Apple secrets that sign the macOS app
         if: runner.os == 'macOS'
         env:
           APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
@@ -66,11 +66,13 @@ jobs:
           APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
-          if [ -n "$APPLE_CERTIFICATE" ]; then
-            for name in APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_SIGNING_IDENTITY APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID; do
-              { echo "$name<<END_OF_SECRET"; printenv "$name"; echo "END_OF_SECRET"; } >> "$GITHUB_ENV"
-            done
-          fi
+          for name in APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_SIGNING_IDENTITY APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID; do
+            if [ -z "$(printenv "$name")" ]; then
+              echo "::error::The $name secret is missing: see Releasing in CONTRIBUTING.md."
+              exit 1
+            fi
+            { echo "$name<<END_OF_SECRET"; printenv "$name"; echo "END_OF_SECRET"; } >> "$GITHUB_ENV"
+          done
 
       - uses: tauri-apps/tauri-action@2bdb93444bec41549fade7826d20ae1631b599eb # v1.0.1
         env:
@@ -84,3 +86,13 @@ jobs:
           releaseBody: See CHANGELOG.md for what changed in this version.
           releaseDraft: true
           args: --target ${{ matrix.target }}
+
+      # Macs refuse to open a downloaded app that is not signed, notarized and stapled.
+      - name: Check that macOS opens the app
+        if: runner.os == 'macOS'
+        env:
+          APP: target/${{ matrix.target }}/release/bundle/macos/Orbel Station.app
+        run: |
+          codesign --verify --deep --strict --verbose=2 "$APP"
+          xcrun stapler validate "$APP"
+          spctl --assess --type execute --verbose=2 "$APP"

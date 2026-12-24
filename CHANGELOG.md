@@ -6,6 +6,10 @@ All notable changes to Orbel Station are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- macOS opens the downloaded app without blocking it: the app is signed and notarized by Apple.
+
 ## [0.2.0] - 2026-12-24
 
 ### Added
