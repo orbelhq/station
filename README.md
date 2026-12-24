@@ -67,7 +67,7 @@ The logs of a running project show in the main panel.
 
 ## Local Domains
 
-**Use .test domains** asks once for the administrator password (or for confirmation on Windows), for three
+**Use .test domains** asks for your password (twice on macOS, a confirmation on Windows), for three
 things only:
 
 - trusting the local certificate authority (`domains/authority.crt`, created on your machine), in the macOS

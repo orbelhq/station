@@ -52,11 +52,14 @@ fn run_elevated_powershell(script: &str) -> Result<()> {
     Err(Error::Admin(String::from_utf8_lossy(&output.stderr).trim().to_owned()))
 }
 
-/// Trusts `certificate` for the signed-in user on macOS. The system asks for the password in its own window:
+/// Trusts `certificate` for the signed-in user on macOS, and adds it to their keychain: the proxy does not send it, so
+/// the system must find it there. The system asks for the password in its own window:
 /// it refuses to change trust settings from an administrator script, which has no window.
 pub fn trust_as_user(certificate: &Path) -> Result<()> {
+    let home = std::env::var_os("HOME").unwrap_or_default();
     let output = Command::new("security")
-        .args(["add-trusted-cert", "-r", "trustRoot"])
+        .args(["add-trusted-cert", "-r", "trustRoot", "-k"])
+        .arg(Path::new(&home).join("Library/Keychains/login.keychain-db"))
         .arg(certificate)
         .output()?;
 

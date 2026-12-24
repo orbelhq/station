@@ -93,7 +93,9 @@ impl Domains {
         Server::proxy(frankenphp, &self.caddyfile_path())
     }
 
-    /// The proxy configuration: one site per project, its certificate issued by the local authority.
+    /// The proxy configuration: one site per project, its certificate issued by the local authority. It answers this
+    /// computer alone; macOS lets a program without privileges take port 443 only on every address, hence a filter.
+    /// A project gets its own address as the host: an Orbel API in debug refuses the names it does not know.
     #[must_use]
     pub fn caddyfile(&self, projects: &[Project]) -> String {
         // Forward slashes: Windows accepts them, and the Caddyfile reads no escape in them.
@@ -113,7 +115,8 @@ impl Domains {
             // Writing to a String cannot fail.
             let _ = write!(
                 config,
-                "\n{} {{\n\ttls internal\n\treverse_proxy 127.0.0.1:{}\n}}\n",
+                "\n{} {{\n\ttls internal\n\t@outside not remote_ip 127.0.0.0/8 ::1\n\tabort @outside\n\
+                 \treverse_proxy 127.0.0.1:{} {{\n\t\theader_up Host {{upstream_hostport}}\n\t}}\n}}\n",
                 project.domain(),
                 project.port
             );

@@ -16,7 +16,7 @@
     },
     {
       title: "Local domains",
-      detail: "Each project on https://name.test, after one password prompt.",
+      detail: "Each project on https://name.test, after your password.",
       done: station.domains,
     },
     { title: "Your first API", detail: "Create a project, or open one you already have.", done: false },

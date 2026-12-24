@@ -36,6 +36,7 @@ All notable changes to Orbel Station are documented here. The format follows
 
 ### Security
 
+- The `.test` domains answer this computer alone, and no longer the other devices of its network.
 - The Windows runtime is unpacked with `zip` 9.10, whose earlier versions could write outside the target folder when an
   archive was crafted for it. The archives of Orbel Station, downloaded from its own releases, are not.
 - The local certificate authority is limited to web servers under `.test`. The one of 0.1.0 could sign a certificate
@@ -66,6 +67,8 @@ All notable changes to Orbel Station are documented here. The format follows
 - "See the logs" in the menu of a project opens its logs, not its overview.
 - **Use .test domains** works on macOS: the local authority is trusted in the user's session, which shows the
   system's password window, since macOS refuses to change trust settings from an administrator script.
+  The authority goes to the login keychain too, where every program finds it.
+- An Orbel API in debug answers on its `.test` domain: it refused every name but `localhost`.
 
 ## [0.1.0] - 2026-12-18
 
