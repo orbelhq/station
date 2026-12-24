@@ -30,10 +30,16 @@ impl Default for Settings {
 }
 
 impl Settings {
-    /// Reads the settings file, or the defaults when it does not exist yet.
+    /// Reads the settings file, or the defaults when it does not exist yet. A PHP version that the app no longer offers
+    /// becomes the default one.
     pub fn load(file: &Path) -> Result<Self> {
         match std::fs::read_to_string(file) {
-            Ok(json) => Ok(serde_json::from_str(&json)?),
+            Ok(json) => {
+                let mut settings: Self = serde_json::from_str(&json)?;
+                settings.version = PHP.offered(&settings.version).to_owned();
+
+                Ok(settings)
+            }
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(Self::default()),
             Err(error) => Err(error.into()),
         }

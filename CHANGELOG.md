@@ -23,6 +23,21 @@ All notable changes to Orbel Station are documented here. The format follows
 ### Changed
 
 - A server that stopped by itself shows as an error, with its reason, such as "Port in use".
+- The `.test` domains set up with 0.1.0 are off after the update: turn them back on in the settings to get the new
+  authority (see Security). Until then, each project answers on its `localhost` port.
+
+### Removed
+
+- PHP 8.2 and 8.3: Orbel 3 needs PHP 8.4. A project on one of them, and the version of new projects, move to PHP 8.4
+  at the first start of the app, which also deletes their runtimes. The project's own files do not change.
+
+### Security
+
+- The local certificate authority is limited to web servers under `.test`. The one of 0.1.0 could sign a certificate
+  for any domain, and its key stayed on the computer, readable by other accounts for a moment at its creation. The new
+  key is never written; only its issuer's is, with the same limits and readable by its owner alone from the start.
+- The first start deletes the authority key of 0.1.0. The system may still list "Orbel Station Local Authority" among
+  its trusted certificates: nothing can sign with it any more, and it can be removed there.
 
 ### Fixed
 

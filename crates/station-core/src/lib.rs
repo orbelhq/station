@@ -3,6 +3,7 @@
 //! The desktop app is a thin layer over this crate, so everything here works and is tested without a window.
 
 mod admin;
+mod authority;
 mod desktop;
 mod domains;
 mod download;
@@ -21,6 +22,7 @@ mod settings;
 mod station;
 mod tools;
 
+pub use authority::Authority;
 pub use desktop::{open_in_editor, open_terminal};
 pub use domains::Domains;
 pub use download::Progress;

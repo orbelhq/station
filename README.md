@@ -52,7 +52,7 @@ The logs of a running project show in the main panel.
 
 ## How It Works
 
-- Each project runs on PHP 8.2, 8.3, 8.4 or 8.5 (8.4 or 8.5 on Windows). The first start on a version downloads its runtime:
+- Each project runs on PHP 8.4 or 8.5. The first start on a version downloads its runtime:
   [FrankenPHP](https://frankenphp.dev), which is both the web server and the PHP command line (a static
   binary on macOS and Linux, `frankenphp.exe` with the official PHP build on Windows). Composer
   is downloaded once for all versions.
@@ -70,8 +70,10 @@ The logs of a running project show in the main panel.
 **Use .test domains** asks once for the administrator password (or for confirmation on Windows), for three
 things only:
 
-- trusting the local certificate authority (`domains/authority.crt`, created on your machine; its key never
-  leaves it), in the macOS keychain, the Linux certificate store or the Windows root store;
+- trusting the local certificate authority (`domains/authority.crt`, created on your machine), in the macOS
+  keychain, the Linux certificate store or the Windows root store. It is limited to web servers under `.test`, and
+  its own key is never written: only the key of its issuer is (`domains/issuer.key`), with the same limits and
+  readable by you alone;
 - adding the projects' domains to the hosts file (`/etc/hosts`, or `drivers\etc\hosts` on Windows), between
   `# Orbel Station: begin` and `# Orbel Station: end`; nothing else in the file changes;
 - on Linux, letting the proxy listen on port 443 (`setcap cap_net_bind_service`).

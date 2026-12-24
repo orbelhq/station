@@ -144,14 +144,14 @@ fn it_reads_the_php_version_saved_before_other_languages() {
     let file = dir.path().join("projects.json");
     std::fs::write(
         &file,
-        r#"[{"name": "shop", "path": "/srv/shop", "port": 8000, "php": "8.2"}]"#,
+        r#"[{"name": "shop", "path": "/srv/shop", "port": 8000, "php": "8.5"}]"#,
     )
     .unwrap();
 
     let registry = Registry::load(&file).unwrap();
     let shop = registry.find("shop").unwrap();
 
-    assert_eq!((shop.language().name, shop.version.as_str()), ("php", "8.2"));
+    assert_eq!((shop.language().name, shop.version.as_str()), ("php", "8.5"));
 }
 
 #[test]
@@ -165,4 +165,31 @@ fn it_remembers_when_a_project_last_started() {
 
     let shop = Registry::load(&file).unwrap().find("shop").unwrap().clone();
     assert_eq!(shop.last_started, Some(1_797_000_000_000));
+}
+
+#[test]
+fn it_moves_a_project_off_a_php_version_that_the_app_no_longer_offers() {
+    let dir = TempDir::new().unwrap();
+    let file = dir.path().join("projects.json");
+    let project = |name: &str, language: &str, version: &str| {
+        format!(
+            r#"{{"name": "{name}", "path": "/srv", "port": 8000, "language": "{language}", "version": "{version}"}}"#
+        )
+    };
+    let projects = [
+        project("old", "php", "8.2"),
+        project("older-app", "php", "8.3"),
+        project("current", "php", "8.5"),
+        project("later-app", "go", "1.27"),
+    ];
+    std::fs::write(&file, format!("[{}]", projects.join(","))).unwrap();
+
+    let registry = Registry::load(&file).unwrap();
+
+    let versions: Vec<&str> = registry
+        .projects()
+        .iter()
+        .map(|project| project.version.as_str())
+        .collect();
+    assert_eq!(versions, ["8.4", "8.4", "8.5", "1.27"]);
 }

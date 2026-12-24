@@ -27,12 +27,7 @@ pub const PHP: Language = Language {
     label: "PHP",
     manifest: "composer.json",
     framework: "\"orbel/framework\"",
-    // FrankenPHP links on Windows only against the official PHP 8.4 and later builds.
-    versions: if cfg!(windows) {
-        &["8.4", "8.5"]
-    } else {
-        &["8.2", "8.3", "8.4", "8.5"]
-    },
+    versions: &["8.4", "8.5"],
     default_version: "8.4",
 };
 
@@ -56,5 +51,15 @@ impl Language {
     #[must_use]
     pub fn supports(&self, version: &str) -> bool {
         self.versions.contains(&version)
+    }
+
+    /// `version`, or the default one when the app no longer offers it.
+    #[must_use]
+    pub fn offered<'a>(&self, version: &'a str) -> &'a str {
+        if self.supports(version) {
+            version
+        } else {
+            self.default_version
+        }
     }
 }

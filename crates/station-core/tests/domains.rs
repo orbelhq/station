@@ -41,7 +41,10 @@ fn it_forwards_each_domain_to_its_project_port() {
 
     let config = domains.caddyfile(&[project("shop", 8000), project("blog", 8001)]);
 
-    assert!(config.contains("cert \"/home/me/.orbel/station/domains/authority.crt\""));
+    assert!(config.contains(
+        "root {\n\t\t\t\tformat pem_file\n\t\t\t\tcert \"/home/me/.orbel/station/domains/authority.crt\"\n\t\t\t}"
+    ));
+    assert!(config.contains("key \"/home/me/.orbel/station/domains/issuer.key\""));
     assert!(config.contains("shop.test {\n\ttls internal\n\treverse_proxy 127.0.0.1:8000\n}"));
     assert!(config.contains("blog.test {\n\ttls internal\n\treverse_proxy 127.0.0.1:8001\n}"));
     assert!(!domains.is_enabled());

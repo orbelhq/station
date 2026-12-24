@@ -90,3 +90,33 @@ fn it_saves_the_settings_and_refuses_an_unknown_version() {
     assert!(matches!(refused, Err(Error::UnsupportedVersion { .. })));
     assert_eq!(station.settings(), &chosen);
 }
+
+#[test]
+fn it_leaves_the_php_versions_that_it_no_longer_offers() {
+    let dir = TempDir::new().unwrap();
+    let home = Home::new(dir.path());
+    install(&home, "8.2");
+    install(&home, "8.4");
+    std::fs::write(home.settings_file(), r#"{"version": "8.2"}"#).unwrap();
+
+    let station = Station::open(&home).unwrap();
+
+    assert_eq!(station.settings().version, "8.4");
+    assert!(!home.runtimes().join("php8.2").exists());
+    assert!(home.runtimes().join("php8.4").exists());
+}
+
+#[test]
+fn it_turns_off_the_domains_whose_authority_could_sign_for_any_domain() {
+    let dir = TempDir::new().unwrap();
+    let home = Home::new(dir.path());
+    let files = ["Caddyfile", "authority.crt", "authority.key", "data/issued.key"];
+    for file in files {
+        touch(&home.domains().join(file));
+    }
+
+    let station = Station::open(&home).unwrap();
+
+    assert!(!station.domains_enabled());
+    assert!(files.iter().all(|file| !home.domains().join(file).exists()));
+}

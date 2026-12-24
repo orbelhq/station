@@ -100,7 +100,7 @@
         </div>
         <div class="field">
           <span class="label">PHP version</span>
-          <div class="choices four">
+          <div class="choices two">
             {#each php()?.versions ?? [] as known (known)}
               <button aria-pressed={version === known} onclick={() => (version = known)}>
                 <strong>{known}</strong><span>{installed(known) ? "Installed" : "Download"}</span>
@@ -228,8 +228,8 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
-  .four {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+  .two {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .choices button {
