@@ -32,7 +32,7 @@ Download the installer of your system from the
 | Linux (x86_64) | `.AppImage` or `.deb` |
 | Windows (x86_64) | `-setup.exe` |
 
-The app then finds its next versions by itself, at its start.
+The app then finds its next versions by itself, at its start and every 4 hours.
 
 ## Using the App
 

@@ -15,7 +15,7 @@ export const station = $state({
   tools: [] as api.Tool[],
   domains: true,
   version: "",
-  update: "",
+  update: null as api.Update | null,
   home: "",
   loaded: false,
   view: "projects" as View,
@@ -102,6 +102,7 @@ export const reveal = (project: api.Project) => attempt(() => revealItemInDir(pr
 export const copyAddress = (project: api.Project) => attempt(() => navigator.clipboard.writeText(project.url));
 export const editor = (project: api.Project) => attempt(() => api.openInEditor(project.name));
 export const terminal = (project: api.Project) => attempt(() => api.openTerminal(project.name));
+export const restart = () => attempt(api.restart);
 export const enableDomains = () => attempt(api.enableDomains);
 
 export const php = () => station.languages.find((language) => language.name === "php");

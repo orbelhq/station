@@ -1,8 +1,8 @@
 <script lang="ts">
-  import { openSettings, restart } from "../api";
+  import { openSettings } from "../api";
   import mark from "../mark.svg?raw";
   import Icon from "./Icon.svelte";
-  import { show, station } from "./station.svelte";
+  import { restart, show, station } from "./station.svelte";
 
   let { search = $bindable() }: { search?: HTMLInputElement } = $props();
 
@@ -42,7 +42,7 @@
     <span class="about">
       <strong>Orbel Station {station.version}</strong>
       {#if station.update}
-        <button class="link" onclick={restart}>Restart to update to {station.update}</button>
+        <button class="link" onclick={restart}>Restart to update to {station.update.version}</button>
       {:else}
         <span class="domains"><span class="dot" class:on={station.domains}></span>
           .test domains {station.domains ? "on" : "off"}</span

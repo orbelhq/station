@@ -46,6 +46,18 @@ export function home(path: string, homeFolder: string): string {
   return homeFolder !== "" && path.startsWith(homeFolder) ? `~${path.slice(homeFolder.length)}` : path;
 }
 
+// Release notes without their Markdown marks, one line for each entry.
+export function plain(notes: string): string {
+  return notes
+    .replace(/\n {2,}(?=\S)/g, " ")
+    .replace(/\n{2,}/g, "\n")
+    .replace(/^#+ /gm, "")
+    .replace(/^- /gm, "• ")
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+    .replace(/\*\*|`/g, "")
+    .trim();
+}
+
 function startOfDay(at: number): number {
   const date = new Date(at);
   date.setHours(0, 0, 0, 0);
