@@ -1,17 +1,44 @@
 name: Release
 
-# A `vX.Y.Z` tag builds the installers and the update files, and attaches them to a draft release.
-# A maintainer reads the draft, then publishes it: the apps already installed update themselves.
+# A merge of `develop` into `main` with a new version builds the installers and the update files into a draft
+# release. A maintainer reads the draft, then publishes it: GitHub creates the tag, and installed apps update.
 on:
   push:
-    tags: ['v*']
+    branches: [main]
 
 permissions:
   contents: write
 
+# Two merges in a row never write to the same draft at once.
+concurrency:
+  group: release
+
 jobs:
+  draft:
+    name: Draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      release: ${{ steps.draft.outputs.release }}
+      notes: ${{ steps.draft.outputs.notes }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # A version already published leaves `release` empty, which skips the build.
+      - name: Write the draft of a new version, with its notes from the changelog
+        id: draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/draft-release.sh
+
   build:
     name: ${{ matrix.name }}
+    needs: draft
+    if: needs.draft.outputs.release != ''
+    # The signing secrets live in this environment, which only `main` can use.
+    environment: release
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     strategy:
@@ -81,10 +108,8 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           projectPath: app
-          tagName: ${{ github.ref_name }}
-          releaseName: Orbel Station ${{ github.ref_name }}
-          releaseBody: See CHANGELOG.md for what changed in this version.
-          releaseDraft: true
+          releaseId: ${{ needs.draft.outputs.release }}
+          releaseBody: ${{ needs.draft.outputs.notes }}
           args: --target ${{ matrix.target }}
 
       # Macs refuse to open a downloaded app that is not signed, notarized and stapled.

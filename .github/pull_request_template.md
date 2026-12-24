@@ -2,7 +2,7 @@
 
 ## Checklist
 
-- [ ] Targets the default branch `0.x`, or `main` for a breaking change
+- [ ] Targets `develop` (only a release targets `main`)
 - [ ] One commit only, following Conventional Commits
 - [ ] `cargo xtask check` passes
 - [ ] Tests cover the change
