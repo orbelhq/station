@@ -24,6 +24,7 @@ All notable changes to Orbel Station are documented here. The format follows
 
 - A project no longer starts on a port that another program listens on: it fails with **Port in use**. In PHP it showed
   **Running** when that program was FrankenPHP or Caddy.
+- **Open in browser**, and the links to get a missing tool, open their page: the app refused every address.
 - On macOS, the app finds the Rust of the rustup that Homebrew installs.
 
 ## [0.3.0] - 2026-12-24

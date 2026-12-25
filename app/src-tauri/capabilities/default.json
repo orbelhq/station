@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "What the windows may do: pick folders and files, confirm, open project URLs and folders, move the window, open at login.",
+  "description": "What the windows may do: pick folders and files, confirm, open the URLs of the projects and of the tools, show folders, move the window, open at login.",
   "windows": [
     "main",
     "settings"
@@ -12,7 +12,10 @@
     "dialog:allow-open",
     "dialog:allow-save",
     "dialog:allow-ask",
-    "opener:allow-open-url",
+    {
+      "identifier": "opener:allow-open-url",
+      "allow": [{ "url": "http://localhost:*" }, { "url": "https://*" }]
+    },
     "opener:allow-reveal-item-in-dir",
     "autostart:allow-enable",
     "autostart:allow-disable",
