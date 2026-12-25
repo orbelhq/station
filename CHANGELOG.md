@@ -20,6 +20,12 @@ All notable changes to Orbel Station are documented here. The format follows
   that it started.
 - The logs show the fields of the JSON lines of the Orbel API, such as the path and the status of a request.
 
+### Fixed
+
+- A project no longer starts on a port that another program listens on: it fails with **Port in use**. In PHP it showed
+  **Running** when that program was FrankenPHP or Caddy.
+- On macOS, the app finds the Rust of the rustup that Homebrew installs.
+
 ## [0.3.0] - 2026-12-24
 
 ### Added

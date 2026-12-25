@@ -82,6 +82,8 @@ const EXTRA_FOLDERS: &[&str] = if cfg!(windows) {
     &[
         "/usr/local/bin",
         "/opt/homebrew/bin",
+        // Homebrew leaves its rustup out of its common folder.
+        "/opt/homebrew/opt/rustup/bin",
         "/usr/local/go/bin",
         "/Applications/Docker.app/Contents/Resources/bin",
         "~/.cargo/bin",
