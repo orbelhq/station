@@ -13,7 +13,8 @@ pub struct Project {
     /// Files written before other languages existed hold PHP projects.
     #[serde(default = "default_language")]
     pub language: String,
-    /// The version of the language, such as `8.4`; files written before other languages call it `php`.
+    /// The version of the language, such as `8.4`, empty when the computer has it and not the app; files written before
+    /// other languages call it `php`.
     #[serde(default = "default_version", alias = "php")]
     pub version: String,
     #[serde(default)]
@@ -23,7 +24,8 @@ pub struct Project {
     pub last_started: Option<u64>,
 }
 
-/// What runs the project: the PHP runtime of the app, or Docker through the project's Capsule `compose.yaml`.
+/// What runs the project: the runtime of the app or the tools of the computer, or Docker through the project's
+/// `compose.yaml`, which Capsule writes in PHP.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Engine {
@@ -80,12 +82,20 @@ impl Project {
         domain_of(&self.name)
     }
 
+    /// Whether its dependencies must be installed before it starts. Docker installs those of the image itself, but the
+    /// Dockerfile of Capsule, in PHP, is one of them.
     #[must_use]
-    pub fn has_dependencies(&self) -> bool {
-        self.path.join("vendor").join("autoload.php").is_file()
+    pub fn lacks_dependencies(&self) -> bool {
+        let language = self.language();
+        let missing = language
+            .dependencies
+            .as_ref()
+            .is_some_and(|dependencies| !self.path.join(dependencies.installed).exists());
+
+        missing && (self.engine == Engine::Native || language.has_runtime())
     }
 
-    /// Whether Capsule wrote a `compose.yaml` in the project, so that it can run in Docker.
+    /// Whether the project has a `compose.yaml`, so that it can run in Docker.
     #[must_use]
     pub fn has_compose(&self) -> bool {
         self.path.join("compose.yaml").is_file()

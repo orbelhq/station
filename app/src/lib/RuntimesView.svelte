@@ -4,7 +4,7 @@
   import * as api from "../api";
   import Icon from "./Icon.svelte";
   import Menu from "./Menu.svelte";
-  import { attempt, refreshRuntimes, station } from "./station.svelte";
+  import { attempt, isUsable, languageOf, refreshRuntimes, station } from "./station.svelte";
   import Toolbar from "./Toolbar.svelte";
 
   const latest = $derived(station.runtimes[0]?.version);
@@ -47,10 +47,14 @@
 
     return download?.total ? Math.round((download.received / download.total) * 100) : 0;
   };
+  // Red is for a tool that a project of the person cannot run without.
+  const needed = (tool: api.Tool) =>
+    station.projects.some((project) => languageOf(project.language)?.tools[0] === tool.command) ||
+    (tool.command === "docker" && station.projects.some((project) => project.engine === "capsule"));
   const megabytes = (bytes: number) => Math.round(bytes / 1_000_000);
 </script>
 
-<Toolbar title="Runtimes" subtitle="Installed and kept up to date by Orbel Station">
+<Toolbar title="Runtimes" subtitle="PHP comes with Orbel Station, the other languages from this computer">
   <button class="ghost" title="Check again (⌘R)" onclick={refreshRuntimes}>Check again</button>
 </Toolbar>
 
@@ -121,21 +125,29 @@
       <div class="row head"><span>Tool</span><span>Status</span><span>Location</span><span></span></div>
       {#each station.tools as tool (tool.name)}
         <div class="row">
-          <span class="name">{tool.name}{#if tool.optional}<span class="optional">optional</span>{/if}</span>
+          <span class="name">{tool.name}</span>
           <span class="state">
-            {#if tool.version}
+            {#if tool.too_old}
+              <span class={needed(tool) ? "bad" : "missing"}><Icon name="alert" />{tool.version} is too old</span>
+            {:else if tool.version}
               <span class="ok"><Icon name="check" />{tool.version}</span>
-            {:else if tool.optional}
-              <span class="missing"><span class="ring"></span>Not found</span>
-            {:else}
+            {:else if needed(tool)}
               <span class="bad"><Icon name="alert" />Not found</span>
+            {:else}
+              <span class="missing"><span class="ring"></span>Not found</span>
             {/if}
           </span>
           <span class="detail">
-            {#if tool.path}<span class="mono path">{tool.path}</span>{:else}{tool.purpose}{/if}
+            {#if tool.too_old}
+              Orbel needs {tool.oldest} or later
+            {:else if tool.path}
+              <span class="mono path">{tool.path}</span>
+            {:else}
+              {tool.purpose}
+            {/if}
           </span>
           <span class="actions">
-            {#if tool.path}
+            {#if tool.path && isUsable(tool)}
               {@const path = tool.path}
               <Menu
                 label="Actions for {tool.name}"
@@ -209,12 +221,6 @@
     align-items: center;
     gap: 8px;
     font-weight: 600;
-  }
-
-  .optional {
-    color: var(--muted);
-    font-size: 12px;
-    font-weight: 400;
   }
 
   .state {

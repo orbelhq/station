@@ -5,7 +5,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
 use serde::Serialize;
-use station_core::{Progress, Runtime, RuntimeState, ToolState};
+use station_core::{Language, Progress, RuntimeState, ToolState, PHP};
 use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::commands::{lock, station, text, Answer};
@@ -31,9 +31,7 @@ pub fn tools() -> Vec<ToolState> {
 
 #[tauri::command(async)]
 pub fn install_runtime(handle: AppHandle, version: String) -> Answer<()> {
-    let runtime = Runtime::new(&handle.state::<App>().runtimes, &version);
-
-    install(&handle, &runtime, &version).map_err(text)
+    install(&handle, &PHP, &version).map_err(text)
 }
 
 /// Stops the download of a PHP version; the install then fails as cancelled.
@@ -49,10 +47,16 @@ pub fn remove_runtime(app: State<'_, App>, version: &str) -> Answer<()> {
     station(&app).remove_runtime(version).map_err(text)
 }
 
-/// Installs a runtime, reporting its download as `runtime-progress` events, then its end, whatever it is, as
-/// `runtime-ended`; `cancel_install` stops it. A second install of the same version waits, then finds the files.
-pub fn install(handle: &AppHandle, runtime: &Runtime, version: &str) -> station_core::Result<()> {
+/// Prepares what runs the projects of a language: its runtime, or the tools of the computer. The download of a runtime
+/// is reported as `runtime-progress` events, then its end, whatever it is, as `runtime-ended`; `cancel_install`
+/// stops it. A second install of the same version waits, then finds the files.
+pub fn install(handle: &AppHandle, language: &Language, version: &str) -> station_core::Result<()> {
     let app = handle.state::<App>();
+
+    if !language.has_runtime() {
+        return station_core::prepare(&app.runtimes, language, version, &Progress::none());
+    }
+
     let turn = lock(&app.installs).entry(version.to_owned()).or_default().clone();
     let _turn = lock(&turn);
     let cancel = Arc::new(AtomicBool::new(false));
@@ -68,10 +72,11 @@ pub fn install(handle: &AppHandle, runtime: &Runtime, version: &str) -> station_
         );
     };
 
-    let installed = runtime.install_with(&Progress {
+    let progress = Progress {
         on_bytes: &on_bytes,
         cancel: &cancel,
-    });
+    };
+    let installed = station_core::prepare(&app.runtimes, language, version, &progress);
     lock(&app.downloads).remove(version);
     let _ = handle.emit("runtime-ended", version);
 

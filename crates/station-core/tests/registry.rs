@@ -180,7 +180,7 @@ fn it_moves_a_project_off_a_php_version_that_the_app_no_longer_offers() {
         project("old", "php", "8.2"),
         project("older-app", "php", "8.3"),
         project("current", "php", "8.5"),
-        project("later-app", "go", "1.27"),
+        project("later-app", "swift", "6.4"),
     ];
     std::fs::write(&file, format!("[{}]", projects.join(","))).unwrap();
 
@@ -191,5 +191,5 @@ fn it_moves_a_project_off_a_php_version_that_the_app_no_longer_offers() {
         .iter()
         .map(|project| project.version.as_str())
         .collect();
-    assert_eq!(versions, ["8.4", "8.4", "8.5", "1.27"]);
+    assert_eq!(versions, ["8.4", "8.4", "8.5", "6.4"]);
 }

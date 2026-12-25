@@ -17,7 +17,8 @@
 
 Orbel Station is the desktop app that runs [Orbel](https://github.com/orbelhq/php-framework) projects on
 your computer in one click. Install the app, create or open a project, press Start: your API answers in the
-browser. There is nothing else to install: no PHP, no Composer, no Docker.
+browser. Projects in PHP need nothing else: no PHP, no Composer, no Docker. Those in Go, Node.js, Rust and Kotlin run on
+the tools of your computer, which the app finds and checks.
 
 > **Note:** Orbel Station is in early development.
 
@@ -38,12 +39,12 @@ The app then finds its next versions by itself, at its start and every 4 hours.
 
 | Action | What happens |
 | --- | --- |
-| **New project** | Type a name, choose the PHP version, pick a folder: the app creates the project from `orbel/php`. |
-| **PHP version** | Switches a project to another PHP version; a running project stops and starts again on Start. |
-| **Engine** | Shown when the project has a Capsule `compose.yaml`: **Native** runs the app's PHP runtime, **Docker (Capsule)** runs `docker compose up` with the project's port and PHP version. Docker must be installed. |
+| **New project** | Type a name, choose the language, pick a folder: the app creates the project from the Orbel skeleton of the language. |
+| **PHP version** | Switches a PHP project to another PHP version; a running project stops and starts again on Start. |
+| **Engine** | **Native** runs the app's PHP runtime or your own tools. **Docker**, for a project with a `compose.yaml` (in PHP, the one of Capsule), runs `docker compose up` with the project's port. Docker must be installed. |
 | **Use .test domains** | Serves every project on `https://<name>.test` as well as its port. |
-| **Open a folder** | Adds an existing project: its `composer.json` must require `orbel/framework`. |
-| **Start** | Installs the dependencies if `vendor/` is missing, then starts the server. |
+| **Open a folder** | Adds an existing project: its manifest must name the Orbel framework, as in [Languages](#languages). |
+| **Start** | Installs the dependencies if they are missing, then starts the server. The project shows **Starting** until it answers: the first start of a Go, Rust or Kotlin project builds it. |
 | **Stop** | Stops the server. |
 | **Menu bar icon** | Opens the window, stops every project, or quits. Closing the window keeps the projects running; quitting stops them. |
 | **Remove** | Forgets the project. Its folder stays on disk. |
@@ -52,18 +53,20 @@ The logs of a running project show in the main panel.
 
 ## How It Works
 
-- Each project runs on PHP 8.4 or 8.5. The first start on a version downloads its runtime:
+- Each PHP project runs on PHP 8.4 or 8.5. The first start on a version downloads its runtime:
   [FrankenPHP](https://frankenphp.dev), which is both the web server and the PHP command line (a static
   binary on macOS and Linux, `frankenphp.exe` with the official PHP build on Windows). Composer
   is downloaded once for all versions.
-- Each project runs in FrankenPHP worker mode on its own port, from `http://localhost:8000` up, and
-  restarts its workers when a PHP file changes.
+- Each project runs on its own port, from `http://localhost:8000` up. In PHP, FrankenPHP restarts its workers when a
+  file changes; in the other languages, stop and start the project to run your changes.
+- The other languages go through the [`orbel` command](https://github.com/orbelhq/cli), which the app downloads once:
+  `orbel new` creates the project and `orbel serve` runs it, as in a terminal.
 - With **Use .test domains**, each project also answers on `https://<name>.test`: one FrankenPHP proxy on
   port 443 forwards each domain to its project's port, with certificates from a local authority that the
   system trusts. See [Local Domains](#local-domains).
 - Everything lives in `~/.orbel/station` (`%USERPROFILE%\.orbel\station` on Windows): one runtime per PHP
   version in `runtimes/`, the list of projects in `projects.json`, the proxy and its authority in `domains/`.
-  Nothing is written in your projects except their `vendor/` folder.
+  Nothing is written in your projects except their dependencies and what their own tools build.
 
 ## Local Domains
 
@@ -83,10 +86,17 @@ when `certutil` is installed (`libnss3-tools`); Firefox may ask to accept it onc
 
 ## Languages
 
-Orbel Station runs Orbel projects in PHP today. Each language is one entry in the `LANGUAGES` table of
-`station-core` (its name, the manifest that marks a project, its versions), and each project records its
-language and version in `projects.json`. Go and the next languages join the table with their runtime. Until then,
-create and run a Go project with the [`orbel` command](https://github.com/orbelhq/cli).
+| Language | Runs with | A project is recognized by |
+| --- | --- | --- |
+| PHP | The app: PHP 8.4 or 8.5 | `orbel/framework` in `composer.json` |
+| Go | Go 1.21 or later, which fetches the version of the project | `orbelhq/go-framework` in `go.mod` |
+| Node.js | Node.js 26 or later | `@orbel/framework` in `package.json` |
+| Rust | [rustup](https://rustup.rs), which fetches the version of the project | `orbel-console` in `Cargo.toml` |
+| Kotlin | A JDK 21 | `com.orbelhq.orbel` in `build.gradle.kts` |
+
+Creating a project in any of them but PHP needs Git too. The **Runtimes** page shows what the app found, in the `PATH`
+of your terminal and in the usual folders, and where to get what is missing. On Windows, Kotlin projects need the `sh` that
+comes with Git.
 
 ## Development
 

@@ -1,5 +1,7 @@
 <script lang="ts">
-  let { status }: { status: "running" | "stopped" | "failed" | "starting" } = $props();
+  import type { Status } from "../api";
+
+  let { status }: { status: Status } = $props();
 
   const words = { running: "Running", stopped: "Stopped", failed: "Error", starting: "Starting" };
 </script>

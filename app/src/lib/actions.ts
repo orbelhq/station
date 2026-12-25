@@ -4,7 +4,7 @@ import type { Item } from "./Menu.svelte";
 import * as s from "./station.svelte";
 
 export function projectMenu(project: Project, logs: () => void): Item[] {
-  const running = project.status === "running";
+  const running = s.isUp(project);
 
   return [
     running
@@ -27,7 +27,7 @@ const revealLabel = navigator.userAgent.includes("Mac")
     ? "Show in Explorer"
     : "Show in Files";
 
-// The status that a project shows: starting while the app prepares it.
-export function statusOf(project: Project): Project["status"] | "starting" {
+// The status that a project shows: starting while the app prepares it, then until its server answers.
+export function statusOf(project: Project): Project["status"] {
   return s.station.starting.includes(project.name) ? "starting" : project.status;
 }

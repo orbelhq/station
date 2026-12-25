@@ -5,17 +5,20 @@
   import Icon from "./Icon.svelte";
   import Menu from "./Menu.svelte";
   import Status from "./Status.svelte";
-  import { show, toggle } from "./station.svelte";
+  import { isUp, runsOn, show, toggle } from "./station.svelte";
 
   let { project, now }: { project: Project; now: number } = $props();
 
   const status = $derived(statusOf(project));
+  const up = $derived(isUp(project));
   const when = $derived(
     status === "failed"
       ? (project.failure ?? "")
       : status === "running" && project.started_at !== null
         ? uptime(project.started_at, now)
-        : lastRun(project.last_started, now),
+        : status === "starting"
+          ? "Preparing"
+          : lastRun(project.last_started, now),
   );
 </script>
 
@@ -29,7 +32,7 @@
     </span>
   </span>
   <span class="chips">
-    <span class="chip">PHP {project.version}</span>
+    <span class="chip">{runsOn(project)}</span>
     <span class="chip">{project.engine === "capsule" ? "Docker" : "Native"}</span>
     <span class="chip">:{project.port}</span>
   </span>
@@ -38,12 +41,12 @@
   <span class="actions">
     <button
       class="icon-btn"
-      disabled={status === "starting"}
-      aria-label="{status === 'running' ? 'Stop' : 'Start'} {project.name}"
-      title="{status === 'running' ? 'Stop' : 'Start'} {project.name}"
+      disabled={status === "starting" && !up}
+      aria-label="{up ? 'Stop' : 'Start'} {project.name}"
+      title="{up ? 'Stop' : 'Start'} {project.name}"
       onclick={() => toggle(project)}
     >
-      <Icon name={status === "running" ? "stop" : "play"} />
+      <Icon name={up ? "stop" : "play"} />
     </button>
     <Menu
       label="More actions for {project.name}"

@@ -3,9 +3,12 @@
 
 use std::path::PathBuf;
 use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::time::Duration;
 
-use serde::Serialize;
-use station_core::{Engine, Language, LogLine, Project, ProjectState, Runtime, Settings, Station, LANGUAGES, PHP};
+use serde::{Deserialize, Serialize};
+use station_core::{
+    Engine, Error, Language, LogLine, Project, ProjectState, Runtime, Settings, Station, LANGUAGES, PHP,
+};
 use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::updates::{self, Ready};
@@ -51,32 +54,49 @@ pub fn add_project(app: State<'_, App>, path: PathBuf) -> Answer<Project> {
     station(&app).add(&path).map_err(text)
 }
 
-/// Downloads the runtime if needed, creates a PHP project from `orbel/php` with that version, installs its
-/// dependencies, then adds and starts it. A `create-progress` event names each step as it begins.
-/// Other languages create their projects here once their skeleton is published.
+/// What the New project sheet asks for; `version` is one of the app, for a language that it installs.
+#[derive(Deserialize)]
+pub struct NewProject {
+    folder: PathBuf,
+    name: String,
+    language: String,
+    version: String,
+}
+
+/// Prepares what the language needs, creates the project from its skeleton, then adds it, starts it and waits until it
+/// answers or stops. A `create-progress` event names each step as it begins.
 #[tauri::command(async)]
-pub fn create_project(handle: AppHandle, folder: PathBuf, name: String, version: String) -> Answer<Project> {
+pub fn create_project(handle: AppHandle, project: NewProject) -> Answer<()> {
+    create(&handle, &project).map_err(text)
+}
+
+fn create(handle: &AppHandle, new: &NewProject) -> station_core::Result<()> {
     let app = handle.state::<App>();
     let step = |step| {
-        let _ = handle.emit("create-progress", Step { name: &name, step });
+        let _ = handle.emit("create-progress", Step { name: &new.name, step });
     };
-    let create = || {
-        let runtime = Runtime::new(&app.runtimes, &version);
-        step("runtime");
-        runtimes::install(&handle, &runtime, &version)?;
-        step("files");
-        runtime.create_project(&folder, &name)?;
-        step("start");
+    let language = Language::named(&new.language).ok_or_else(|| Error::UnknownLanguage(new.language.clone()))?;
 
-        let mut station = station(&app);
-        let project = station.add(&folder.join(&name))?;
-        station.set_version(&project.name, &version)?;
-        station.start(&project.name)?;
+    step("runtime");
+    runtimes::install(handle, language, &new.version)?;
+    step("files");
+    station_core::create_project(&app.runtimes, language, &new.version, &new.folder, &new.name)?;
+    step("start");
 
-        station.project(&project.name)
-    };
+    let project = station(&app).add(&new.folder.join(&new.name))?;
 
-    create().map_err(text)
+    if language.has_runtime() {
+        station(&app).set_version(&project.name, &new.version)?;
+    }
+
+    station(&app).start(&project.name)?;
+
+    // The first start builds the project in some languages. The lock is free between two looks.
+    while station(&app).is_starting(&project.name)? {
+        std::thread::sleep(Duration::from_millis(200));
+    }
+
+    Ok(())
 }
 
 #[tauri::command(async)]
@@ -84,21 +104,20 @@ pub fn remove_project(app: State<'_, App>, name: &str) -> Answer<()> {
     station(&app).remove(name).map_err(text)
 }
 
-/// Downloads the runtime and installs the dependencies if needed, then starts the server.
-/// Capsule needs the dependencies too: its Dockerfile lives in `vendor/orbel/capsule`.
+/// Prepares what the language needs and installs the dependencies if they are missing, then starts the server.
 #[tauri::command(async)]
 pub fn start_project(handle: AppHandle, name: String) -> Answer<()> {
     let app = handle.state::<App>();
     let start = || {
         let project = station(&app).project(&name)?;
-        let runtime = Runtime::new(&app.runtimes, &project.version);
+        let lacks_dependencies = project.lacks_dependencies();
 
-        if project.engine == Engine::Native || !project.has_dependencies() {
-            runtimes::install(&handle, &runtime, &project.version)?;
+        if project.engine == Engine::Native || lacks_dependencies {
+            runtimes::install(&handle, project.language(), &project.version)?;
         }
 
-        if !project.has_dependencies() {
-            runtime.composer_run(&project.path, &["install"])?;
+        if lacks_dependencies {
+            station_core::install_dependencies(&app.runtimes, &project)?;
         }
 
         station(&app).start(&name)
@@ -158,7 +177,7 @@ pub fn enable_domains(handle: AppHandle) -> Answer<()> {
     let app = handle.state::<App>();
     let enable = || {
         let runtime = Runtime::new(&app.runtimes, PHP.default_version);
-        runtimes::install(&handle, &runtime, PHP.default_version)?;
+        runtimes::install(&handle, &PHP, PHP.default_version)?;
 
         station(&app).enable_domains(&runtime.frankenphp())
     };
