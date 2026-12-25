@@ -1,5 +1,5 @@
 use std::io::ErrorKind;
-use std::net::{Ipv4Addr, TcpStream};
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, TcpStream};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::time::Duration;
@@ -8,6 +8,9 @@ use crate::logs::{Level, LogLine, Logs};
 use crate::process::{ask_to_end, command, grouped, Ending};
 use crate::tools::path_variable;
 use crate::{Cli, Engine, Error, Project, Result, Runtime};
+
+/// Why a project fails when another program holds its port.
+pub(crate) const PORT_IN_USE: &str = "Port in use";
 
 /// A running project: FrankenPHP in worker mode, restarted by FrankenPHP itself when a PHP file changes, `orbel serve`
 /// in the other languages, or the containers of the project, run by `docker compose`.
@@ -87,8 +90,7 @@ impl Server {
 
     /// Whether the server takes connections on `port`; once it did, it is not asked again.
     pub fn answers(&mut self, port: u16) -> bool {
-        let address = (Ipv4Addr::LOCALHOST, port).into();
-        self.answered = self.answered || TcpStream::connect_timeout(&address, Duration::from_millis(100)).is_ok();
+        self.answered = self.answered || accepts(Ipv4Addr::LOCALHOST.into(), port);
 
         self.answered
     }
@@ -107,7 +109,7 @@ impl Server {
 
         // Among the last lines, as `go run` and Gradle add theirs after the reason.
         if lines.iter().rev().take(10).any(in_use) {
-            return "Port in use".to_owned();
+            return PORT_IN_USE.to_owned();
         }
 
         let last = lines
@@ -155,6 +157,16 @@ impl Drop for Server {
     fn drop(&mut self) {
         self.kill();
     }
+}
+
+/// Whether a program listens on `port`, at any address that `localhost` names. The servers do not always refuse such a
+/// port: FrankenPHP shares its port with another FrankenPHP.
+pub(crate) fn is_taken(port: u16) -> bool {
+    accepts(Ipv4Addr::LOCALHOST.into(), port) || accepts(Ipv6Addr::LOCALHOST.into(), port)
+}
+
+fn accepts(address: IpAddr, port: u16) -> bool {
+    TcpStream::connect_timeout(&(address, port).into(), Duration::from_millis(100)).is_ok()
 }
 
 fn frankenphp(runtime: &Runtime, project: &Project) -> Command {

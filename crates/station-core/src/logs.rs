@@ -26,6 +26,17 @@ pub enum Level {
     Error,
 }
 
+impl LogLine {
+    /// A line of the app itself, when it says why a project does not start.
+    pub(crate) fn error(message: String) -> Self {
+        Self {
+            at: now(),
+            level: Level::Error,
+            message,
+        }
+    }
+}
+
 /// The last lines a server wrote, shared between the threads that read its output and the app.
 #[derive(Debug, Clone, Default)]
 pub struct Logs {

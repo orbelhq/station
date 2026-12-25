@@ -86,7 +86,30 @@ fn a_project_starts_until_it_answers_and_stops_with_all_its_processes() {
 }
 
 #[test]
-fn a_port_that_another_program_holds_is_the_reason_of_a_failure() {
+fn a_project_does_not_start_on_a_port_that_another_program_holds() {
+    let dir = TempDir::new().unwrap();
+    let other = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+    let port = other.local_addr().unwrap().port();
+    let mut station = station(&Home::new(dir.path()), port, "#!/bin/sh\necho started\nsleep 300\n");
+
+    station.start("shop").unwrap();
+    let project = station.projects().remove(0);
+    assert_eq!(project.status, Status::Failed);
+    assert_eq!(project.failure.as_deref(), Some("Port in use"));
+    let expected = format!("Another program uses port {port}: stop it, then start the project.");
+    assert_eq!(station.logs("shop")[0].message, expected);
+
+    drop(other);
+    // A process that another test starts at this moment may hold a copy of the listener for an instant.
+    let starts = |station: &mut Station| {
+        station.start("shop").unwrap();
+        status(station).filter(|status| *status == Status::Starting)
+    };
+    assert!(wait(|| starts(&mut station)).is_some());
+}
+
+#[test]
+fn a_port_taken_while_a_project_is_built_is_the_reason_of_its_failure() {
     let dir = TempDir::new().unwrap();
     let script = "#!/bin/sh\necho 'listen tcp: Address already in use' >&2\necho 'exit status 1' >&2\nexit 1\n";
     let mut station = station(&Home::new(dir.path()), free_port(), script);

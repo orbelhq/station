@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 use serde::Serialize;
 
 use crate::logs::{now, LogLine};
+use crate::server::{is_taken, PORT_IN_USE};
 use crate::{Domains, Engine, Error, Home, Project, Registry, Result, Runtime, Server, Settings, PHP};
 
 /// The PHP versions that earlier versions of the app installed and that it no longer offers.
@@ -52,6 +53,8 @@ pub struct Station {
     runtimes: PathBuf,
     registry: Registry,
     servers: HashMap<String, Server>,
+    /// The projects that did not start, as another program held their port, with the line that their logs show.
+    refused: HashMap<String, LogLine>,
     domains: Domains,
     proxy: Option<Server>,
     settings_file: PathBuf,
@@ -76,6 +79,7 @@ impl Station {
             runtimes: home.runtimes(),
             registry: Registry::load(home.projects_file())?,
             servers: HashMap::new(),
+            refused: HashMap::new(),
             domains,
             proxy,
             settings: Settings::load(&home.settings_file())?,
@@ -108,6 +112,7 @@ impl Station {
             Some((false, _, server)) => (Status::Failed, None, Some(server.failure())),
             Some((true, false, server)) => (Status::Starting, Some(server.started_at()), None),
             Some((true, true, server)) => (Status::Running, Some(server.started_at()), None),
+            None if self.refused.contains_key(&project.name) => (Status::Failed, None, Some(PORT_IN_USE.to_owned())),
             None => (Status::Stopped, None, None),
         };
 
@@ -225,7 +230,8 @@ impl Station {
         Ok(())
     }
 
-    /// Starts the project's server; the runtime and the project's dependencies must be installed first.
+    /// Starts the project's server; the runtime and the project's dependencies must be installed first. A project whose
+    /// port is taken fails, as one whose server stops by itself.
     pub fn start(&mut self, name: &str) -> Result<()> {
         let project = self.registry.find(name)?;
 
@@ -233,8 +239,20 @@ impl Station {
             return Ok(());
         }
 
+        if project.engine == Engine::Native && is_taken(project.port) {
+            let reason = format!(
+                "Another program uses port {}: stop it, then start the project.",
+                project.port
+            );
+            self.stop(name);
+            self.refused.insert(name.to_owned(), LogLine::error(reason));
+
+            return Ok(());
+        }
+
         // A server that stopped by itself stays until then, so that its logs show why.
         let server = Server::start(&self.runtimes, project)?;
+        self.refused.remove(name);
         self.servers.insert(name.to_owned(), server);
 
         self.registry.set_last_started(name, now())
@@ -257,6 +275,8 @@ impl Station {
     }
 
     pub fn stop(&mut self, name: &str) {
+        self.refused.remove(name);
+
         if let Some(server) = self.servers.remove(name) {
             server.stop();
         }
@@ -270,6 +290,8 @@ impl Station {
 
     #[must_use]
     pub fn logs(&self, name: &str) -> Vec<LogLine> {
-        self.servers.get(name).map(Server::logs).unwrap_or_default()
+        let refused = || self.refused.get(name).cloned().into_iter().collect();
+
+        self.servers.get(name).map_or_else(refused, Server::logs)
     }
 }
