@@ -6,6 +6,8 @@ All notable changes to Orbel Station are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-25
+
 ### Added
 
 - Projects in Go, Node.js, Rust and Kotlin: create, open, start and stop them as those in PHP. They run on the tools
@@ -143,7 +145,8 @@ All notable changes to Orbel Station are documented here. The format follows
 - The first start downloads the static FrankenPHP runtime and Composer into `~/.orbel/station/runtimes`:
   nothing else to install.
 
-[Unreleased]: https://github.com/orbelhq/station/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/orbelhq/station/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/orbelhq/station/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/orbelhq/station/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/orbelhq/station/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/orbelhq/station/compare/v0.1.0...v0.2.0
