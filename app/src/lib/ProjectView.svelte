@@ -7,16 +7,23 @@
   import Menu from "./Menu.svelte";
   import ProjectSettings from "./ProjectSettings.svelte";
   import Status from "./Status.svelte";
-  import { browse, editor, show, station, terminal, toggle } from "./station.svelte";
+  import { browse, editor, isUp, languageOf, show, station, terminal, toggle, toolsOf } from "./station.svelte";
   import Toolbar from "./Toolbar.svelte";
 
   let { project, lines, now }: { project: api.Project; lines: api.LogLine[]; now: number } = $props();
 
   const status = $derived(statusOf(project));
   const errors = $derived(lines.filter((line) => line.level === "error").length);
-  const exact = $derived(station.runtimes.find((runtime) => runtime.version === project.version)?.exact_version);
+  const up = $derived(isUp(project));
+  const language = $derived(languageOf(project.language));
+  const tool = $derived(toolsOf(language)[0]);
+  const exact = $derived(
+    tool?.version ??
+      station.runtimes.find((runtime) => runtime.version === project.version)?.exact_version ??
+      project.version,
+  );
   const started = $derived(
-    project.status === "running" && project.started_at !== null
+    project.started_at !== null
       ? ago(project.started_at, now)
       : lastRun(project.last_started, now),
   );
@@ -28,11 +35,11 @@
   <Menu label="More actions" items={projectMenu(project, () => (station.tab = "logs"))} />
   <button
     class="btn"
-    disabled={status === "starting"}
-    title={status === "running" ? "Stop (⌘.)" : "Start (⌘R)"}
+    disabled={status === "starting" && !up}
+    title={up ? "Stop (⌘.)" : "Start (⌘R)"}
     onclick={() => toggle(project)}
   >
-    <Icon name={status === "running" ? "stop" : "play"} />{status === "running" ? "Stop" : "Start"}
+    <Icon name={up ? "stop" : "play"} />{up ? "Stop" : "Start"}
   </button>
   <button
     class="btn primary"
@@ -65,7 +72,7 @@
     {/if}
     <aside class="panel" aria-label="Details">
       <div class="title">Details</div>
-      <div class="row"><span class="muted">PHP</span><span>{exact ?? project.version}</span></div>
+      <div class="row"><span class="muted">{tool?.name ?? language?.label}</span><span>{exact}</span></div>
       <div class="row">
         <span class="muted">Runs with</span><span>{project.engine === "capsule" ? "Docker" : "Native"}</span>
       </div>
@@ -75,7 +82,7 @@
         <span class="mono path" title={project.path}>{home(project.path, station.home)}</span>
       </div>
       <div class="row last">
-        <span class="muted">{project.status === "running" ? "Started" : "Last run"}</span><span>{started}</span>
+        <span class="muted">{up ? "Started" : "Last run"}</span><span>{started}</span>
       </div>
       <div class="buttons">
         <button class="btn" title="Open in editor (⌘E)" onclick={() => editor(project)}>

@@ -6,6 +6,20 @@ All notable changes to Orbel Station are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Projects in Go, Node.js, Rust and Kotlin: create, open, start and stop them as those in PHP. They run on the tools
+  of the computer, which the app finds in the `PATH` of the terminal and checks; a tool that is missing or too old shows
+  with where to get it. Docker runs them too, with their `compose.yaml`.
+- A project shows **Starting** until it answers, and can be stopped meanwhile.
+- The Runtimes page finds Node.js, Java and Git too. A missing tool is in red only when a project needs it.
+
+### Changed
+
+- Stopping a project, or the app, lets its server finish its requests, for 5 seconds at most, and stops every process
+  that it started.
+- The logs show the fields of the JSON lines of the Orbel API, such as the path and the status of a request.
+
 ## [0.3.0] - 2026-12-24
 
 ### Added

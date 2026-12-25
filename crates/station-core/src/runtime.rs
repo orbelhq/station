@@ -172,7 +172,7 @@ pub fn exact_version(output: &str) -> Option<String> {
     words.next().map(str::to_owned)
 }
 
-fn executable(name: &str) -> String {
+pub(crate) fn executable(name: &str) -> String {
     format!("{name}{}", std::env::consts::EXE_SUFFIX)
 }
 
@@ -188,7 +188,7 @@ pub(crate) fn make_executable(path: &Path) -> Result<()> {
 // Same signature as on Unix, where setting the mode can fail.
 #[cfg(not(unix))]
 #[allow(clippy::unnecessary_wraps)]
-fn make_executable(_path: &Path) -> Result<()> {
+pub(crate) fn make_executable(_path: &Path) -> Result<()> {
     Ok(())
 }
 

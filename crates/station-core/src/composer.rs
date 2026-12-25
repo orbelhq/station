@@ -3,45 +3,31 @@
 use std::ffi::OsString;
 use std::path::Path;
 
-use crate::process::command;
-use crate::{Error, Result, Runtime};
+use crate::process::{command, run};
+use crate::setup::created;
+use crate::{Result, Runtime};
 
 impl Runtime {
-    /// Creates the project `name` in `folder` from `orbel/php`, with its dependencies: the skeleton's scripts need them.
-    /// A creation that fails leaves no folder behind, so that it can start again.
+    /// Creates the project `name` in `folder` from `orbel/php`, with its dependencies: its scripts need them.
     pub fn create_project(&self, folder: &Path, name: &str) -> Result<()> {
-        std::fs::create_dir_all(folder)?;
-        let project = folder.join(name);
-        let existed = project.exists();
-        let created = self.composer_run(folder, &["create-project", "orbel/php", name]);
-
-        if created.is_err() && !existed && project.exists() {
-            std::fs::remove_dir_all(project)?;
-        }
-
-        created
+        created(folder, name, || {
+            self.composer_run(folder, &["create-project", "orbel/php", name])
+        })
     }
 
     /// Runs `composer <args>` in `folder` with the runtime's own PHP and waits for it.
     pub fn composer_run(&self, folder: &Path, args: &[&str]) -> Result<()> {
-        let output = command(self.php())
+        let mut composer = command(self.php());
+        composer
             .arg(self.composer())
             .args(args)
             .arg("--no-interaction")
             .env("PHP_BINARY", self.php())
             .env("PHPRC", self.ini_folder())
             .env("PATH", self.path_with_php())
-            .current_dir(folder)
-            .output()?;
+            .current_dir(folder);
 
-        if output.status.success() {
-            return Ok(());
-        }
-
-        Err(Error::Composer {
-            command: args.join(" "),
-            output: String::from_utf8_lossy(&output.stderr).trim().to_owned(),
-        })
+        run(&mut composer, &format!("composer {}", args.join(" ")))
     }
 
     /// The system `PATH` with the runtime folder first, so that `php` names the runtime's PHP.

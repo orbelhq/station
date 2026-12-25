@@ -5,11 +5,12 @@
   import Icon from "./Icon.svelte";
   import Menu from "./Menu.svelte";
   import Status from "./Status.svelte";
-  import { show, toggle } from "./station.svelte";
+  import { isUp, runsOn, show, toggle } from "./station.svelte";
 
   let { project, now }: { project: Project; now: number } = $props();
 
   const status = $derived(statusOf(project));
+  const up = $derived(isUp(project));
   const domain = $derived(project.url.replace(/^https?:\/\//, ""));
   const when = $derived(
     status === "failed"
@@ -38,7 +39,7 @@
     </span>
   </div>
   <div class="chips">
-    <span class="chip">PHP {project.version}</span>
+    <span class="chip">{runsOn(project)}</span>
     <span class="chip">{project.engine === "capsule" ? "Docker" : "Native"}</span>
     <span class="chip">:{project.port}</span>
   </div>
@@ -49,12 +50,12 @@
     <span class="above">
       <button
         class="icon-btn"
-        disabled={status === "starting"}
-        aria-label="{status === 'running' ? 'Stop' : 'Start'} {project.name}"
-        title="{status === 'running' ? 'Stop' : 'Start'} {project.name}"
+        disabled={status === "starting" && !up}
+        aria-label="{up ? 'Stop' : 'Start'} {project.name}"
+        title="{up ? 'Stop' : 'Start'} {project.name}"
         onclick={() => toggle(project)}
       >
-        <Icon name={status === "running" ? "stop" : "play"} />
+        <Icon name={up ? "stop" : "play"} />
       </button>
     </span>
   </div>

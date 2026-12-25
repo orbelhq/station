@@ -20,13 +20,15 @@ pub struct ProjectState {
     pub started_at: Option<u64>,
     /// Why the server stopped by itself, when it did.
     pub failure: Option<String>,
-    /// Whether the project can run in Docker: Capsule wrote its `compose.yaml`.
+    /// Whether the project can run in Docker: it has a `compose.yaml`.
     pub has_compose: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Status {
+    /// The server runs but does not answer yet: its project is being built.
+    Starting,
     Running,
     Stopped,
     /// The server stopped by itself; its logs show why.
@@ -87,6 +89,13 @@ impl Station {
         projects.into_iter().map(|project| self.state(project)).collect()
     }
 
+    /// Whether the server of a project runs without answering yet.
+    pub fn is_starting(&mut self, name: &str) -> Result<bool> {
+        let project = self.project(name)?;
+
+        Ok(self.state(project).status == Status::Starting)
+    }
+
     fn state(&mut self, project: Project) -> ProjectState {
         let url = if self.domains.is_enabled() {
             format!("https://{}", project.domain())
@@ -94,10 +103,11 @@ impl Station {
             project.url()
         };
         let server = self.servers.get_mut(&project.name);
-        let running = server.map(|server| (server.is_running(), &*server));
-        let (status, started_at, failure) = match running {
-            Some((true, server)) => (Status::Running, Some(server.started_at()), None),
-            Some((false, server)) => (Status::Failed, None, Some(server.failure())),
+        let server = server.map(|server| (server.is_running(), server.answers(project.port), &*server));
+        let (status, started_at, failure) = match server {
+            Some((false, _, server)) => (Status::Failed, None, Some(server.failure())),
+            Some((true, false, server)) => (Status::Starting, Some(server.started_at()), None),
+            Some((true, true, server)) => (Status::Running, Some(server.started_at()), None),
             None => (Status::Stopped, None, None),
         };
 
@@ -224,7 +234,7 @@ impl Station {
         }
 
         // A server that stopped by itself stays until then, so that its logs show why.
-        let server = Server::start(&Runtime::new(&self.runtimes, &project.version), project)?;
+        let server = Server::start(&self.runtimes, project)?;
         self.servers.insert(name.to_owned(), server);
 
         self.registry.set_last_started(name, now())
@@ -253,6 +263,7 @@ impl Station {
     }
 
     pub fn stop_all(&mut self) {
+        self.servers.values_mut().for_each(Server::ask_to_stop);
         self.servers.clear();
         self.proxy = None;
     }

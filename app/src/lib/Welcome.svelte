@@ -28,7 +28,9 @@
     <div class="brand"><span class="mark">{@html mark}</span><strong>Orbel Station</strong></div>
     <div>
       <h1>Your API, in orbit<br />in a minute.</h1>
-      <p class="muted lead">Run your Orbel projects on this computer. No PHP, Composer or Docker to install.</p>
+      <p class="muted lead">
+        Run your Orbel projects on this computer. PHP comes with the app; Go, Node.js, Rust and Kotlin use your own tools.
+      </p>
     </div>
     <ol>
       {#each steps as step, index (step.title)}

@@ -1,21 +1,16 @@
 use std::io::ErrorKind;
+use std::net::{Ipv4Addr, TcpStream};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
-
-use crate::process::command;
+use std::time::Duration;
 
 use crate::logs::{Level, LogLine, Logs};
-use crate::{Engine, Error, Project, Result, Runtime};
+use crate::process::{ask_to_end, command, grouped, Ending};
+use crate::tools::path_variable;
+use crate::{Cli, Engine, Error, Project, Result, Runtime};
 
-/// Where Docker installs its command on macOS: an app started from the Dock does not have it in its `PATH`.
-const DOCKER_FOLDERS: [&str; 3] = [
-    "/usr/local/bin",
-    "/opt/homebrew/bin",
-    "/Applications/Docker.app/Contents/Resources/bin",
-];
-
-/// A running project: FrankenPHP in worker mode, restarted by FrankenPHP itself when a PHP file changes,
-/// or the Capsule containers of the project, run by `docker compose`.
+/// A running project: FrankenPHP in worker mode, restarted by FrankenPHP itself when a PHP file changes, `orbel serve`
+/// in the other languages, or the containers of the project, run by `docker compose`.
 #[derive(Debug)]
 pub struct Server {
     child: Child,
@@ -23,13 +18,21 @@ pub struct Server {
     /// The project folder when Docker runs it: its containers must be stopped with `docker compose`.
     compose: Option<PathBuf>,
     started_at: u64,
+    /// Whether the server took a connection since it started: Go, Rust and Kotlin projects are built first.
+    answered: bool,
+    /// Set once the server is asked to stop.
+    ending: Option<Ending>,
 }
 
 impl Server {
-    pub fn start(runtime: &Runtime, project: &Project) -> Result<Self> {
+    /// Starts `project` with what the app installed in the `runtimes` folder.
+    pub fn start(runtimes: &Path, project: &Project) -> Result<Self> {
         let (command, compose) = match project.engine {
-            Engine::Native => (frankenphp(runtime, project), None),
-            Engine::Capsule => (compose_up(project), Some(project.path.clone())),
+            Engine::Capsule => (compose_up(project)?, Some(project.path.clone())),
+            Engine::Native if project.language().has_runtime() => {
+                (frankenphp(&Runtime::new(runtimes, &project.version), project), None)
+            }
+            Engine::Native => (Cli::new(runtimes).serve(project)?, None),
         };
         let capsule = compose.is_some();
 
@@ -50,7 +53,7 @@ impl Server {
     }
 
     fn spawn(mut command: Command, compose: Option<PathBuf>) -> Result<Self> {
-        let mut child = command
+        let mut child = grouped(&mut command)
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
@@ -72,12 +75,22 @@ impl Server {
             logs,
             compose,
             started_at,
+            answered: false,
+            ending: None,
         })
     }
 
     /// Whether the process still runs; a server that crashed reports `false`.
     pub fn is_running(&mut self) -> bool {
         matches!(self.child.try_wait(), Ok(None))
+    }
+
+    /// Whether the server takes connections on `port`; once it did, it is not asked again.
+    pub fn answers(&mut self, port: u16) -> bool {
+        let address = (Ipv4Addr::LOCALHOST, port).into();
+        self.answered = self.answered || TcpStream::connect_timeout(&address, Duration::from_millis(100)).is_ok();
+
+        self.answered
     }
 
     #[must_use]
@@ -90,23 +103,34 @@ impl Server {
     #[must_use]
     pub fn failure(&self) -> String {
         let lines = self.logs.lines();
+        let in_use = |line: &LogLine| line.message.to_lowercase().contains("address already in use");
+
+        // Among the last lines, as `go run` and Gradle add theirs after the reason.
+        if lines.iter().rev().take(10).any(in_use) {
+            return "Port in use".to_owned();
+        }
+
         let last = lines
             .iter()
             .rev()
             .find(|line| line.level == Level::Error)
             .or(lines.last());
 
-        match last {
-            Some(line) if line.message.contains("address already in use") => "Port in use".to_owned(),
-            Some(line) => line.message.clone(),
-            None => "Stopped by itself".to_owned(),
-        }
+        last.map_or_else(|| "Stopped by itself".to_owned(), |line| line.message.clone())
     }
 
     /// When the process started, in milliseconds since the Unix epoch: the time of its first line.
     #[must_use]
     pub fn started_at(&self) -> u64 {
         self.started_at
+    }
+
+    /// Asks the server to stop without waiting for it: several servers then stop at once. It is asked once only, as a
+    /// second signal would cut its last requests.
+    pub fn ask_to_stop(&mut self) {
+        if self.ending.is_none() {
+            self.ending = ask_to_end(&mut self.child);
+        }
     }
 
     pub fn stop(mut self) {
@@ -116,12 +140,14 @@ impl Server {
     fn kill(&mut self) {
         // The containers outlive `docker compose up`: stop them first. A failure leaves them for Docker to show.
         if let Some(folder) = self.compose.take() {
-            let _ = docker(&folder).args(["compose", "stop"]).output();
+            let _ = docker(&folder).map(|mut docker| docker.args(["compose", "stop"]).output());
         }
 
-        // The process may have exited already: there is nothing left to stop then.
-        let _ = self.child.kill();
-        let _ = self.child.wait();
+        self.ask_to_stop();
+
+        if let Some(ending) = self.ending.take() {
+            ending.finish(&mut self.child);
+        }
     }
 }
 
@@ -150,25 +176,22 @@ fn frankenphp(runtime: &Runtime, project: &Project) -> Command {
     command
 }
 
-/// `docker compose up` with the port and PHP version of the app: they win over the project's `.env`.
-fn compose_up(project: &Project) -> Command {
-    let mut command = docker(&project.path);
+/// `docker compose up` with the port and PHP version of the app: they win over the project's `.env`. The `compose.yaml`
+/// of Capsule reads `APP_PORT`, those of the other languages `PORT`.
+fn compose_up(project: &Project) -> Result<Command> {
+    let mut command = docker(&project.path)?;
     command
         .args(["compose", "up", "--build"])
         .env("APP_PORT", project.port.to_string())
+        .env("PORT", project.port.to_string())
         .env("PHP_VERSION", &project.version);
 
-    command
+    Ok(command)
 }
 
-fn docker(folder: &Path) -> Command {
-    let system = std::env::var_os("PATH").unwrap_or_default();
-    let folders = std::env::split_paths(&system).chain(DOCKER_FOLDERS.iter().map(PathBuf::from));
-
+fn docker(folder: &Path) -> Result<Command> {
     let mut command = command("docker");
-    command
-        .current_dir(folder)
-        .env("PATH", std::env::join_paths(folders).unwrap_or(system));
+    command.current_dir(folder).env("PATH", path_variable()?);
 
-    command
+    Ok(command)
 }

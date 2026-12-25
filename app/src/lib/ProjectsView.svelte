@@ -1,14 +1,17 @@
 <script lang="ts">
+  import type { Project } from "../api";
   import Icon from "./Icon.svelte";
   import ProjectCard from "./ProjectCard.svelte";
   import ProjectRow from "./ProjectRow.svelte";
-  import { openFolder, station, type Filter } from "./station.svelte";
+  import { isUp, openFolder, station, type Filter } from "./station.svelte";
   import Toolbar from "./Toolbar.svelte";
 
   let { now, create }: { now: number; create: () => void } = $props();
 
-  const count = (filter: Filter) =>
-    station.projects.filter((project) => filter === "all" || project.status === filter).length;
+  // A project that starts counts as running.
+  const matches = (project: Project, filter: Filter) =>
+    filter === "all" || project.status === filter || (filter === "running" && isUp(project));
+  const count = (filter: Filter) => station.projects.filter((project) => matches(project, filter)).length;
   const filters: [Filter, string][] = [
     ["all", "All"],
     ["running", "Running"],
@@ -18,7 +21,7 @@
   const shown = $derived(
     station.projects.filter(
       (project) =>
-        (station.filter === "all" || project.status === station.filter) &&
+        matches(project, station.filter) &&
         project.name.toLowerCase().includes(station.query.trim().toLowerCase()),
     ),
   );

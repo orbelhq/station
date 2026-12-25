@@ -89,10 +89,10 @@
       </div>
       <div class="group">
         <div class="row">
-          <span>New projects use</span>
+          <span>New PHP projects use</span>
           <span class="dropdown small">
             <select
-              aria-label="New projects use"
+              aria-label="New PHP projects use"
               value={station.settings.version}
               onchange={(event) => change({ version: event.currentTarget.value })}
             >
