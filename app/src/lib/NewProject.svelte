@@ -3,16 +3,17 @@
   import { open as pickFolder } from "@tauri-apps/plugin-dialog";
   import * as api from "../api";
   import { home } from "./format";
-  import Icon from "./Icon.svelte";
   import Done from "./Done.svelte";
   import Failed from "./Failed.svelte";
+  import LanguageChoice from "./LanguageChoice.svelte";
   import Steps from "./Steps.svelte";
-  import { browse, php, refresh, refreshRuntimes, show, station } from "./station.svelte";
+  import { browse, isUsable, languageOf, refresh, refreshRuntimes, show, station, toolsOf } from "./station.svelte";
 
   let { close }: { close: () => void } = $props();
 
   let name = $state("");
-  let version = $state(station.settings?.version ?? php()?.default_version ?? "8.4");
+  let chosen = $state("php");
+  let version = $state(station.settings?.version ?? languageOf("php")?.default_version ?? "");
   let folder = $state(station.settings?.projects_folder ?? "");
   let phase = $state<"form" | "run" | "done" | "error">("form");
   let step = $state<api.CreateStep>("runtime");
@@ -20,16 +21,18 @@
   let created = $state<api.Project | undefined>();
   let input = $state<HTMLInputElement>();
 
-  const valid = $derived(/^[a-z0-9][a-z0-9-]*$/.test(name));
+  const language = $derived(languageOf(chosen));
+  const tools = $derived(toolsOf(language));
+  const valid = $derived(
+    /^[a-z0-9][a-z0-9-]*$/.test(name) && tools.length === language?.tools.length && tools.every(isUsable),
+  );
   const address = $derived(station.domains ? `https://${name || "name"}.test` : "http://localhost");
-  const installed = (known: string) =>
-    station.runtimes.some((runtime) => runtime.version === known && runtime.installed);
   const heading = $derived(
     { form: "New project", run: `Creating ${name}`, done: "Ready", error: "Something went wrong" }[phase],
   );
   const subtitle = $derived(
     {
-      form: "An Orbel API, ready to run. Nothing else to install.",
+      form: "An Orbel API, ready to run.",
       run: `Step ${["runtime", "files", "start"].indexOf(step) + 1} of 3`,
       done: "Your API is in orbit.",
       error: `${name} was not created completely.`,
@@ -38,6 +41,8 @@
 
   onMount(() => {
     input?.focus();
+    // A tool may have been installed since the last look.
+    refreshRuntimes();
     const unlisten = api.onCreateProgress((project, next) => project === name && (step = next));
 
     return () => unlisten.then((stop) => stop());
@@ -50,9 +55,15 @@
     step = "runtime";
 
     try {
-      await api.createProject(folder, name, version);
+      await api.createProject({ folder, name, language: chosen, version });
       created = (await api.projects()).find((project) => project.name === name);
       phase = "done";
+
+      // The files are there, but the server stopped, by itself or by the person: its logs say why.
+      if (created?.status !== "running") {
+        show("project", name, "logs");
+        close();
+      }
     } catch (reason) {
       failure = String(reason);
       phase = "error";
@@ -63,9 +74,9 @@
   }
 
   async function change() {
-    const chosen = await pickFolder({ directory: true, title: "Create the project in", defaultPath: folder });
+    const picked = await pickFolder({ directory: true, title: "Create the project in", defaultPath: folder });
 
-    if (chosen !== null) folder = chosen;
+    if (picked !== null) folder = picked;
   }
 
   function keydown(event: KeyboardEvent) {
@@ -90,24 +101,7 @@
           <input class="input" bind:this={input} bind:value={name} placeholder="invoices-api" spellcheck="false" />
           <span class="muted">Opens on <span class="mono ink">{address}</span></span>
         </label>
-        <div class="field">
-          <span class="label">Language</span>
-          <div class="choices three">
-            <button aria-pressed="true"><strong>PHP</strong><span>Ready</span></button>
-            <button disabled aria-pressed="false"><strong>Go</strong><span>Soon</span></button>
-            <button disabled aria-pressed="false"><strong>Rust</strong><span>Soon</span></button>
-          </div>
-        </div>
-        <div class="field">
-          <span class="label">PHP version</span>
-          <div class="choices two">
-            {#each php()?.versions ?? [] as known (known)}
-              <button aria-pressed={version === known} onclick={() => (version = known)}>
-                <strong>{known}</strong><span>{installed(known) ? "Installed" : "Download"}</span>
-              </button>
-            {/each}
-          </div>
-        </div>
+        <LanguageChoice bind:chosen bind:version />
         <div class="field">
           <span class="label">Location</span>
           <div class="input location">
@@ -123,7 +117,7 @@
         </button>
       </footer>
     {:else if phase === "run"}
-      <Steps {name} {version} {step} {address} />
+      <Steps {name} {language} {version} {step} {address} />
       <footer>
         <button class="btn" onclick={close}>Hide</button>
       </footer>
@@ -219,52 +213,6 @@
     height: 30px;
   }
 
-  .choices {
-    display: grid;
-    gap: 8px;
-  }
-
-  .three {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
-  .two {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .choices button {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    justify-content: center;
-    height: 48px;
-    padding: 0 12px;
-    border: 1px solid var(--line);
-    border-radius: 8px;
-    background: var(--panel);
-    text-align: left;
-  }
-
-  .choices button[aria-pressed="true"] {
-    padding: 0 11px;
-    border: 2px solid var(--ink);
-  }
-
-  .choices button:disabled {
-    opacity: 1;
-    color: var(--muted);
-  }
-
-  .choices strong {
-    font-weight: 600;
-  }
-
-  .choices span {
-    color: var(--muted);
-    font-size: 12px;
-    line-height: 16px;
-  }
-
   footer {
     display: flex;
     align-items: center;
@@ -273,6 +221,4 @@
     padding: 16px 24px;
     border-top: 1px solid var(--line);
   }
-
-
 </style>

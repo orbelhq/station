@@ -25,7 +25,7 @@ export const station = $state({
   filter: "all" as Filter,
   layout: "grid" as "grid" | "list",
   creating: false,
-  // The names of the projects that are starting: the runtime downloads and Composer run first.
+  // The names of the projects that are being prepared: the runtime downloads and the dependencies install first.
   starting: [] as string[],
   // The PHP versions that are downloading, with how far they are.
   downloads: {} as Record<string, { received: number; total: number | null }>,
@@ -72,8 +72,10 @@ export async function start(name: string) {
 
 export const stop = (name: string) => attempt(() => api.stopProject(name));
 
-export const toggle = (project: api.Project) =>
-  project.status === "running" ? stop(project.name) : start(project.name);
+// Whether a server runs, even one that does not answer yet: it can be stopped.
+export const isUp = (project: api.Project) => project.status === "running" || project.status === "starting";
+
+export const toggle = (project: api.Project) => (isUp(project) ? stop(project.name) : start(project.name));
 
 export async function remove(name: string) {
   const confirmed = await ask(`The folder stays on your computer. You can open it again later.`, {
@@ -105,4 +107,17 @@ export const terminal = (project: api.Project) => attempt(() => api.openTerminal
 export const restart = () => attempt(api.restart);
 export const enableDomains = () => attempt(api.enableDomains);
 
-export const php = () => station.languages.find((language) => language.name === "php");
+export const languageOf = (name: string) => station.languages.find((language) => language.name === name);
+export const php = () => languageOf("php");
+
+// The language of a project, with its version when it is one of the app.
+export const runsOn = (project: api.Project) =>
+  `${languageOf(project.language)?.label ?? project.language} ${project.version}`.trim();
+
+// The tools of the computer that a language needs, the one that runs its projects first.
+export const toolsOf = (language: api.Language | undefined) =>
+  station.tools
+    .filter((tool) => language?.tools.includes(tool.command))
+    .sort((one, other) => (language?.tools.indexOf(one.command) ?? 0) - (language?.tools.indexOf(other.command) ?? 0));
+
+export const isUsable = (tool: api.Tool) => tool.version !== null && !tool.too_old;

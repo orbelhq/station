@@ -2,37 +2,44 @@
   import * as api from "../api";
   import { home } from "./format";
   import Icon from "./Icon.svelte";
-  import { attempt, remove, reveal, station } from "./station.svelte";
+  import { attempt, languageOf, remove, reveal, station } from "./station.svelte";
 
   let { project }: { project: api.Project } = $props();
 
-  const language = $derived(station.languages.find((known) => known.name === project.language));
+  const language = $derived(languageOf(project.language));
+  const hint = $derived(
+    project.has_compose
+      ? "Docker uses the project's compose.yaml"
+      : language?.name === "php"
+        ? "Run orbel capsule:install to use Docker"
+        : "Add a compose.yaml to the project to use Docker",
+  );
 </script>
 
 <div class="content">
   <div class="panel">
-    <div class="row">
-      <span class="label">
-        {language?.label ?? "PHP"} version<span class="hint">A running project stops to change it</span>
-      </span>
-      <span class="dropdown">
-        <select
-          aria-label="Version"
-          value={project.version}
-          onchange={(event) => attempt(() => api.setVersion(project.name, event.currentTarget.value))}
-        >
-          {#each language?.versions ?? [] as version (version)}
-            <option value={version}>{language?.label} {version}</option>
-          {/each}
-        </select>
-        <Icon name="down" />
-      </span>
-    </div>
+    {#if language && language.versions.length > 0}
+      <div class="row">
+        <span class="label">
+          {language.label} version<span class="hint">A running project stops to change it</span>
+        </span>
+        <span class="dropdown">
+          <select
+            aria-label="Version"
+            value={project.version}
+            onchange={(event) => attempt(() => api.setVersion(project.name, event.currentTarget.value))}
+          >
+            {#each language.versions as version (version)}
+              <option value={version}>{language.label} {version}</option>
+            {/each}
+          </select>
+          <Icon name="down" />
+        </span>
+      </div>
+    {/if}
     <div class="row last">
       <span class="label">
-        Runs with<span class="hint">
-          {project.has_compose ? "Docker uses the project's compose.yaml" : "Run orbel capsule:install to use Docker"}
-        </span>
+        Runs with<span class="hint">{hint}</span>
       </span>
       <span class="dropdown">
         <select

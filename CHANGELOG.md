@@ -6,6 +6,29 @@ All notable changes to Orbel Station are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-25
+
+### Added
+
+- Projects in Go, Node.js, Rust and Kotlin: create, open, start and stop them as those in PHP. They run on the tools
+  of the computer, which the app finds in the `PATH` of the terminal and checks; a tool that is missing or too old shows
+  with where to get it. Docker runs them too, with their `compose.yaml`.
+- A project shows **Starting** until it answers, and can be stopped meanwhile.
+- The Runtimes page finds Node.js, Java and Git too. A missing tool is in red only when a project needs it.
+
+### Changed
+
+- Stopping a project, or the app, lets its server finish its requests, for 5 seconds at most, and stops every process
+  that it started.
+- The logs show the fields of the JSON lines of the Orbel API, such as the path and the status of a request.
+
+### Fixed
+
+- A project no longer starts on a port that another program listens on: it fails with **Port in use**. In PHP it showed
+  **Running** when that program was FrankenPHP or Caddy.
+- **Open in browser**, and the links to get a missing tool, open their page: the app refused every address.
+- On macOS, the app finds the Rust of the rustup that Homebrew installs.
+
 ## [0.3.0] - 2026-12-24
 
 ### Added
@@ -122,7 +145,8 @@ All notable changes to Orbel Station are documented here. The format follows
 - The first start downloads the static FrankenPHP runtime and Composer into `~/.orbel/station/runtimes`:
   nothing else to install.
 
-[Unreleased]: https://github.com/orbelhq/station/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/orbelhq/station/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/orbelhq/station/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/orbelhq/station/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/orbelhq/station/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/orbelhq/station/compare/v0.1.0...v0.2.0

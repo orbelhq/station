@@ -3,7 +3,7 @@
 
   let { failure, retry, cancel }: { failure: string; retry: () => void; cancel: () => void } = $props();
 
-  // The first part of the error, such as "composer install failed"; the details hold the rest.
+  // The first part of the error, such as "npm install failed"; the details hold the rest.
   const reason = $derived(
     (failure.split("\n")[0]?.split(": ")[0] ?? "").replace(/^./, (first) => first.toUpperCase()),
   );

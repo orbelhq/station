@@ -25,11 +25,27 @@ pub enum Error {
         available: String,
     },
 
-    #[error("{0} has no compose.yaml: run orbel capsule:install in the project first")]
+    #[error("{0} has no compose.yaml: in PHP, run orbel capsule:install in the project first")]
     NoCompose(String),
 
-    #[error("Docker is not installed: install it to run this project with Capsule")]
+    #[error("Docker is not installed: install it to run this project with its compose.yaml")]
     NoDocker,
+
+    #[error("the folders of the programs could not be put in a PATH: {0}")]
+    Path(String),
+
+    #[error("no language is named {0}")]
+    UnknownLanguage(String),
+
+    #[error("{name} is not installed: get it at {url}, then try again")]
+    MissingTool { name: &'static str, url: &'static str },
+
+    #[error("{name} {version} is too old: Orbel projects need {name} {oldest} or later")]
+    OldTool {
+        name: &'static str,
+        version: String,
+        oldest: &'static str,
+    },
 
     #[error("the local certificate authority could not be created: {0}")]
     Certificate(String),
@@ -56,8 +72,8 @@ pub enum Error {
     #[error("{0} could not be opened")]
     Open(String),
 
-    #[error("composer {command} failed: {output}")]
-    Composer { command: String, output: String },
+    #[error("{command} failed: {output}")]
+    Command { command: String, output: String },
 }
 
 pub type Result<T> = std::result::Result<T, Error>;

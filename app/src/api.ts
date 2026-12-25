@@ -2,7 +2,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 
-export type Status = "running" | "stopped" | "failed";
+export type Status = "starting" | "running" | "stopped" | "failed";
 
 export interface Project {
   name: string;
@@ -19,15 +19,18 @@ export interface Project {
   has_compose: boolean;
 }
 
-// "native" runs the PHP runtime of the app, "capsule" runs the project's compose.yaml in Docker.
+// "native" runs the runtime of the app or the tools of the computer, "capsule" the project's compose.yaml in Docker.
 export type Engine = "native" | "capsule";
 
 // A language Orbel projects are written in, as the Rust core lists them.
 export interface Language {
   name: string;
   label: string;
+  // The versions of the app, none when the tools of the computer run the projects.
   versions: string[];
   default_version: string;
+  // The commands of these tools: the one that runs the projects, then those that create them.
+  tools: string[];
 }
 
 export interface LogLine {
@@ -45,11 +48,13 @@ export interface Runtime {
 
 export interface Tool {
   name: string;
+  command: string;
+  oldest: string | null;
   purpose: string;
   url: string;
-  optional: boolean;
   version: string | null;
   path: string | null;
+  too_old: boolean;
 }
 
 export interface Settings {
@@ -70,8 +75,8 @@ export type CreateStep = "runtime" | "files" | "start";
 export const languages = () => invoke<Language[]>("languages");
 export const projects = () => invoke<Project[]>("projects");
 export const addProject = (path: string) => invoke("add_project", { path });
-export const createProject = (folder: string, name: string, version: string) =>
-  invoke("create_project", { folder, name, version });
+export const createProject = (project: { folder: string; name: string; language: string; version: string }) =>
+  invoke("create_project", { project });
 export const setVersion = (name: string, version: string) => invoke("set_version", { name, version });
 export const setEngine = (name: string, engine: Engine) => invoke("set_engine", { name, engine });
 export const removeProject = (name: string) => invoke("remove_project", { name });

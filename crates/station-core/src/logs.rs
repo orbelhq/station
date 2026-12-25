@@ -26,6 +26,17 @@ pub enum Level {
     Error,
 }
 
+impl LogLine {
+    /// A line of the app itself, when it says why a project does not start.
+    pub(crate) fn error(message: String) -> Self {
+        Self {
+            at: now(),
+            level: Level::Error,
+            message,
+        }
+    }
+}
+
 /// The last lines a server wrote, shared between the threads that read its output and the app.
 #[derive(Debug, Clone, Default)]
 pub struct Logs {
@@ -70,6 +81,8 @@ pub fn readable(line: &str) -> LogLine {
     let entry = serde_json::from_str::<serde_json::Value>(line).unwrap_or_default();
     let (level, message) = if let (Some(level), Some(message)) = (entry["level"].as_str(), entry["msg"].as_str()) {
         (Level::named(level), message.to_owned())
+    } else if let (Some(level), Some(message)) = (entry["level"].as_str(), entry["message"].as_str()) {
+        (Level::named(level), with_fields(message, &entry))
     } else {
         let text = without_colors(line);
         (Level::named(&text), text)
@@ -80,6 +93,20 @@ pub fn readable(line: &str) -> LogLine {
         level,
         message,
     }
+}
+
+/// A message of the Orbel API in Node.js or Kotlin, then its other fields: `request method=GET path=/v1 status=200`.
+fn with_fields(message: &str, entry: &serde_json::Value) -> String {
+    entry
+        .as_object()
+        .into_iter()
+        .flatten()
+        .filter(|(name, _)| !matches!(name.as_str(), "time" | "level" | "message"))
+        .fold(message.to_owned(), |text, (name, value)| {
+            let value = value.as_str().map_or_else(|| value.to_string(), str::to_owned);
+
+            format!("{text} {name}={value}")
+        })
 }
 
 /// The time, in milliseconds since the Unix epoch.
@@ -141,6 +168,9 @@ mod tests {
         let line = r#"{"level":"warn","ts":1797621057.1,"logger":"http","msg":"slow request"}"#;
 
         assert_eq!(read(line), (Level::Warn, "slow request".to_owned()));
+
+        let line = r#"{"time":"2026-12-25T21:06:55Z","level":"error","message":"request","path":"/v1","status":500}"#;
+        assert_eq!(read(line), (Level::Error, "request path=/v1 status=500".to_owned()));
         assert_eq!(read("plain text"), (Level::Info, "plain text".to_owned()));
         assert_eq!(
             read("api-1  | \u{1b}[31mERROR\u{1b}[0m failed"),
