@@ -6,6 +6,11 @@ All notable changes to Orbel Station are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- The app has the new logo of Orbel, an armadillo, in its icon, its window and the menu bar. Orbi, the mascot, is an
+  armadillo too.
+
 ## [0.4.0] - 2026-12-25
 
 ### Added
