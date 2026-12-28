@@ -33,8 +33,9 @@ your language: [PHP](https://github.com/orbelhq/php), [Go](https://github.com/or
 
 ## Contributing
 
-Thank you for considering contributing to Orbel! The [contribution guide](CONTRIBUTING.md) explains how to help, and
-what we expect from a change.
+Thank you for considering contributing to Orbel! The
+[contribution guide](https://github.com/orbelhq/.github/blob/main/CONTRIBUTING.md) explains how to help, and what we
+expect from a change.
 
 ## Code of Conduct
 
