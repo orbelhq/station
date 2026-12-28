@@ -1,5 +1,6 @@
 <script lang="ts">
-  import orbi from "../assets/orbi.png";
+  import orbiReverse from "../assets/orbi-reverse.svg";
+  import orbi from "../assets/orbi.svg";
   import mark from "../mark.svg?raw";
   import Icon from "./Icon.svelte";
   import { enableDomains, openFolder, php, station } from "./station.svelte";
@@ -54,7 +55,10 @@
       {/if}
     </div>
   </div>
-  <img src={orbi} alt="Orbi, the Orbel mascot, waving" draggable="false" />
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset={orbiReverse} />
+    <img src={orbi} alt="Orbi, the armadillo of Orbel" draggable="false" />
+  </picture>
 </main>
 
 <style>
