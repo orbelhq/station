@@ -9,9 +9,6 @@
 
 ## About Orbel Station
 
-> [!IMPORTANT]
-> Orbel is under active development: some of what this page describes is not available yet.
-
 Orbel Station is the desktop app that runs your Orbel projects on your computer. Open a project, press **Start**, and
 your API answers in the browser. With Station, you can:
 
