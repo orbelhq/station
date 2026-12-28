@@ -11,6 +11,39 @@ cargo xtask check   # must pass
 git commit -s -m "fix(core): reuse the port of a removed project"
 ```
 
+You need Rust (stable), Node.js 22 and, on Linux, the WebKitGTK libraries listed in
+[the CI workflow](.github/workflows/ci.yml).
+
+```bash
+npm --prefix app run tauri dev      # run the app with live reload
+npm --prefix app run tauri build    # installers in target/release/bundle
+```
+
+## How the app works
+
+- A PHP project runs on a [FrankenPHP](https://frankenphp.dev) that the app downloads, one per PHP version: it is both
+  the web server and the PHP command line. Composer is downloaded once for all versions. FrankenPHP restarts its
+  workers when a file changes.
+- The other languages go through the [`orbel` command](https://github.com/orbelhq/cli), which the app downloads once, in
+  the version that it was tested with. They run on the tools of the computer, and a change in the code needs a stop and
+  a start.
+- A folder is an Orbel project when its manifest names the framework: `composer.json`, `go.mod`, `package.json`,
+  `Cargo.toml` or `build.gradle.kts`.
+- Each project has its own port, from 8000 up.
+- `~/.orbel/station` holds the runtimes in `runtimes/`, the list of projects in `projects.json`, and the proxy with its
+  authority in `domains/`.
+
+The `.test` domains go through one FrankenPHP proxy on port 443, which forwards each domain to the port of its project.
+Turning them on touches the system in three places, and nowhere else:
+
+- **The trusted certificates.** The local authority, `domains/authority.crt`, goes in the macOS keychain, the Linux
+  certificate store or the Windows root store. It is limited to web servers under `.test`. Its own key is never written:
+  only the key of its issuer is, in `domains/issuer.key`, with the same limits. On Linux, Chrome trusts it when
+  `certutil` is installed (`libnss3-tools`), and Firefox may ask to accept it once.
+- **The hosts file.** The app writes between `# Orbel Station: begin` and `# Orbel Station: end`. A project added later
+  asks for the password again, to write its domain there.
+- **Port 443, on Linux.** The app runs `setcap cap_net_bind_service` on FrankenPHP.
+
 ## Definition of done
 
 - `cargo xtask check` passes: interface build and type check, rustfmt, clippy pedantic, tests.
