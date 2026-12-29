@@ -9,14 +9,9 @@
 
 ## About Orbel Station
 
-Orbel Station is the desktop app that runs your Orbel projects on your computer. Open a project, press **Start**, and
-your API answers in the browser. With Station, you can:
-
-- Work in PHP, Go, Rust, Node.js or Kotlin, with the same help in each.
-- Create a project, or open one that you already have.
-- Run several projects side by side, each at its own address.
-- Read the logs of each project as they arrive.
-- See what is missing on your computer, and how to get it.
+Orbel Station is the desktop app that runs your Orbel projects on your computer. It is for anyone who would rather press
+a button than type a command. Open a project, press **Start**, and your API answers in the browser, whether it is
+written in PHP, Go, Rust, Node.js or Kotlin.
 
 Station brings the [`orbel` command](https://github.com/orbelhq/cli) and calls it, so a project behaves the same in the
 app and in a terminal.
